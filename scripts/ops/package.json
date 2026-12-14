@@ -1,0 +1,10 @@
+{
+  "name": "@cp/ops",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "usage": "tsx src/usage.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": { "tsx": "^4.23.16", "@types/node": "^22.0.0" }
+}

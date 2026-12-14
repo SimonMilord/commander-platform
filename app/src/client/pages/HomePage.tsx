@@ -56,7 +56,7 @@ export function HomePage() {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 6))}
               placeholder="ABC123"
-              className="w-40 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 font-mono tracking-widest placeholder:text-ink-600 focus:border-gold-500 focus:outline-none"
+              className="w-40 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 font-mono tracking-widest placeholder:text-ink-400 focus:border-gold-500 focus:outline-none"
             />
             <Button type="submit" disabled={code.trim().length !== 6}>
               Join

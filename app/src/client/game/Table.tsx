@@ -32,6 +32,8 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
   const [menu, setMenu] = useState<MenuTarget | null>(null);
   const [zone, setZone] = useState<{ player: string; zone: "graveyard" | "exile" | "library" } | null>(null);
   const [dialog, setDialog] = useState<"token" | "cmd" | "rules" | null>(null);
+  // Below 1280 px the log/stack column becomes a drawer so the boards keep their width (E9-1).
+  const [panelOpen, setPanelOpen] = useState(false);
   const isActive = view.turn.active === me;
 
   useEffect(() => localStorage.setItem("cp-layout", layout), [layout]);
@@ -45,6 +47,7 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
       else if (e.key === "u") act({ t: "untapAll" });
       else if (e.key === "n" && isActive) act({ t: "nextStep" });
       else if (e.key === "t" && isActive) act({ t: "passTurn" });
+      else if (e.key === "Escape") setPanelOpen(false);
       else if (e.key === "g") setLayout((l) => (l === "gallery" ? "focus" : "gallery"));
     };
     window.addEventListener("keydown", onKey);
@@ -75,14 +78,16 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
-      <PhaseBar view={view} act={act} isActive={isActive} rtt={rtt} layout={layout} setLayout={setLayout} openDialog={setDialog} undo={undo} />
+      <PhaseBar view={view} act={act} isActive={isActive} rtt={rtt} layout={layout} setLayout={setLayout} openDialog={setDialog} undo={undo} togglePanel={() => setPanelOpen((o) => !o)} panelBadge={reminders.items.length + view.stack.length} />
       <UndoBanner view={view} undo={undo} />
       <div className="flex min-h-0 flex-1 gap-3 p-3">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           {layout === "gallery" ? (
             <div
-              className="grid min-h-0 flex-1 gap-3 overflow-auto"
-              style={{ gridTemplateColumns: `repeat(${view.players.length <= 2 ? 1 : view.players.length <= 4 ? 2 : 3}, minmax(0, 1fr))` }}
+              // One column on phones, two on tablets, three for 5-6 players on wide screens.
+              className={`grid min-h-0 flex-1 auto-rows-[minmax(240px,1fr)] gap-3 overflow-auto ${
+                view.players.length <= 2 ? "grid-cols-1" : view.players.length <= 4 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
+              }`}
             >
               {view.players.map((p) => (
                 <PlayerBoard key={p.id} {...boardProps(p, view.players.length > 2)} />
@@ -104,7 +109,8 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
           )}
           {mePlayer && <Hand player={mePlayer} act={act} openMenu={setMenu} />}
         </div>
-        <Sidebar view={view} act={act} reminders={reminders} />
+        {panelOpen && <div className="fixed inset-0 z-30 bg-black/50 xl:hidden" onClick={() => setPanelOpen(false)} aria-hidden="true" />}
+        <Sidebar view={view} act={act} reminders={reminders} open={panelOpen} onClose={() => setPanelOpen(false)} />
       </div>
 
       {menu && me && <CardMenu target={menu} me={me} players={view.players} act={act} onClose={() => setMenu(null)} />}
@@ -137,7 +143,11 @@ function PhaseBar({
   setLayout,
   openDialog,
   undo,
+  togglePanel,
+  panelBadge,
 }: {
+  togglePanel: () => void;
+  panelBadge: number;
   view: GameView;
   act: (a: GameAction) => void;
   undo: UndoFn;
@@ -154,7 +164,7 @@ function PhaseBar({
         Turn {view.turn.number} · <span className="font-medium text-gold-400">{active?.name}</span>
         {isActive && <span className="ml-2 animate-pulse rounded bg-gold-500 px-1.5 py-0.5 text-xs font-semibold text-ink-950">Your turn</span>}
       </span>
-      <ol className="flex flex-wrap gap-0.5 text-xs">
+      <ol className="flex max-w-full gap-0.5 overflow-x-auto whitespace-nowrap text-xs">
         {STEPS.map((s) => (
           <li key={s}>
             <button
@@ -177,7 +187,7 @@ function PhaseBar({
           </Button>
         </>
       )}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
         {view.me && (
           <>
             <Button
@@ -219,6 +229,12 @@ function PhaseBar({
             </button>
           ))}
         </div>
+        <Button variant="ghost" className="relative !py-1 xl:hidden" onClick={togglePanel} aria-label={`Log, stack and reminders${panelBadge ? ` (${panelBadge} waiting)` : ""}`}>
+          Log
+          {panelBadge > 0 && (
+            <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold-500 px-1 text-[10px] font-semibold text-ink-950">{panelBadge}</span>
+          )}
+        </Button>
         {rtt !== null && (
           <span className={`text-xs tabular-nums ${rtt < 150 ? "text-emerald-300" : rtt < 300 ? "text-amber-300" : "text-red-300"}`} title="Round trip to the game server">
             {rtt} ms
@@ -287,13 +303,26 @@ function Hand({ player, act, openMenu }: { player: PlayerView; act: (a: GameActi
           </div>
         );
       })}
-      {cards.length === 0 && <span className="self-center text-xs text-ink-600">Your hand is empty</span>}
+      {cards.length === 0 && <span className="self-center text-xs text-ink-400">Your hand is empty</span>}
     </div>
   );
 }
 
-function Sidebar({ view, act, reminders }: { view: GameView; act: (a: GameAction) => void; reminders: ReturnType<typeof useTriggerReminders> }) {
+function Sidebar({
+  view,
+  act,
+  reminders,
+  open,
+  onClose,
+}: {
+  view: GameView;
+  act: (a: GameAction) => void;
+  reminders: ReturnType<typeof useTriggerReminders>;
+  open: boolean;
+  onClose: () => void;
+}) {
   const [chat, setChat] = useState("");
+  const wide = useMediaQuery("(min-width: 1280px)");
   const logRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -302,7 +331,17 @@ function Sidebar({ view, act, reminders }: { view: GameView; act: (a: GameAction
   useCards(view.stack.map((s) => s.card?.oracle_id ?? "").filter(Boolean));
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-3 overflow-hidden">
+    <aside
+      aria-label="Stack, log and chat"
+      // Off-screen drawer: keep it out of the tab order and screen readers until opened.
+      inert={!open && !wide}
+      className={`fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] flex-col gap-3 overflow-hidden bg-ink-950 p-3 shadow-2xl transition-transform duration-150 motion-reduce:transition-none xl:static xl:z-auto xl:max-w-none xl:translate-x-0 xl:shrink-0 xl:bg-transparent xl:p-0 xl:shadow-none ${
+        open ? "translate-x-0" : "translate-x-full"
+      }`}
+    >
+      <button onClick={onClose} className="self-end rounded px-2 py-1 text-sm text-ink-400 hover:text-ink-50 xl:hidden">
+        Close
+      </button>
       {reminders.items.length > 0 && (
         <section className="rounded-xl border border-gold-500/50 bg-gold-500/5 p-3">
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold-400">Trigger reminders</h2>
@@ -336,7 +375,7 @@ function Sidebar({ view, act, reminders }: { view: GameView; act: (a: GameAction
       <section className="rounded-xl border border-ink-800 bg-ink-900/70 p-3">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-400">Stack {view.stack.length > 0 && `(${view.stack.length})`}</h2>
         {view.stack.length === 0 ? (
-          <p className="text-xs text-ink-600">Empty</p>
+          <p className="text-xs text-ink-400">Empty</p>
         ) : (
           <ol className="max-h-56 space-y-1.5 overflow-auto">
             {[...view.stack].reverse().map((s, i) => {
@@ -394,7 +433,7 @@ function Sidebar({ view, act, reminders }: { view: GameView; act: (a: GameAction
         {view.me && (
           <button
             onClick={() => window.confirm("Concede this game?") && act({ t: "concede" })}
-            className="mt-2 self-start text-[11px] text-ink-600 hover:text-red-300"
+            className="mt-2 self-start text-[11px] text-ink-400 hover:text-red-300"
           >
             Concede
           </button>
@@ -537,7 +576,7 @@ function CommanderDamage({ view, act, onClose }: { view: GameView; act: (a: Game
                   return (
                     <td key={p.id} className="p-2 text-center">
                       {p.id === c.owner.id ? (
-                        <span className="text-ink-600">—</span>
+                        <span className="text-ink-400">—</span>
                       ) : (
                         <div className="inline-flex items-center gap-1">
                           <button className="h-6 w-6 rounded hover:bg-ink-800" onClick={() => act({ t: "cmdDamage", player: p.id, key: c.key, delta: -1 })}>
@@ -652,4 +691,15 @@ function UndoBanner({ view, undo }: { view: GameView; undo: UndoFn }) {
       )}
     </div>
   );
+}
+
+function useMediaQuery(query: string): boolean {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return match;
 }

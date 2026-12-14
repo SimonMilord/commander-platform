@@ -7,7 +7,7 @@
   --color-ink-800: #181c25;
   --color-ink-700: #232835;
   --color-ink-600: #313848;
-  --color-ink-400: #7b8496;
+  --color-ink-400: #8a93a5; /* 4.7:1 on ink-700, 6.3:1 on ink-950 (WCAG AA, E9-2) */
   --color-ink-200: #c9ceda;
   --color-ink-50: #f2f4f8;
   --color-gold-400: #e2b85c;
@@ -31,4 +31,16 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-gold-400);
   outline-offset: 2px;
+}
+
+/* Respect the OS "reduce motion" setting (E9-2): no pulsing, sliding or hover lifts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

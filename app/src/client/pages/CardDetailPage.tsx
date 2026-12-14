@@ -4,6 +4,7 @@ import { cardImage, type CardDetailResponse, type CardFace } from "@cp/shared";
 import { api } from "../api";
 import { ManaCost, OracleText } from "../components/ManaCost";
 import { ColorIdentity } from "../components/ColorIdentity";
+import { Skeleton } from "../components/ui";
 
 const LEGALITY_STYLE: Record<string, string> = {
   legal: "bg-emerald-900/50 text-emerald-200",
@@ -26,7 +27,18 @@ export function CardDetailPage() {
   }, [oracleId]);
 
   if (error) return <p className="text-ink-400">Card not found. <Link className="underline" to="/cards">Back to search</Link></p>;
-  if (!data) return <p className="text-ink-400">Loading…</p>;
+  if (!data)
+    return (
+      <div role="status" className="grid gap-8 md:grid-cols-[minmax(0,360px)_1fr]">
+        <span className="sr-only">Loading card…</span>
+        <Skeleton className="aspect-[488/680] w-full" />
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </div>
+    );
 
   const { card, rulings } = data;
   // Faces with their own images (transform, MDFC) can be flipped; split/adventure share one image.
@@ -49,7 +61,7 @@ export function CardDetailPage() {
     <div className="grid gap-8 md:grid-cols-[minmax(0,360px)_1fr]">
       <div>
         {image ? (
-          <img src={image} alt={card.name} className="w-full rounded-[var(--radius-card)] shadow-2xl" />
+          <img src={image} alt={card.name} width={488} height={680} decoding="async" className="aspect-[488/680] h-auto w-full rounded-[var(--radius-card)] bg-ink-800 shadow-2xl" />
         ) : (
           <div className="grid aspect-[488/680] w-full place-items-center rounded-[var(--radius-card)] bg-ink-800 p-6 text-center text-ink-400">
             No image available

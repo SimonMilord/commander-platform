@@ -16,7 +16,8 @@
     "cards:sync:local": "npm run sync -w @cp/sync-cards -- --local",
     "cards:seed:local": "npm run seed -w @cp/sync-cards -- --local",
     "rules:import:local": "npm run rules -w @cp/sync-cards -- --local",
-    "loadtest": "npm run loadtest -w @cp/loadtest --"
+    "loadtest": "npm run loadtest -w @cp/loadtest --",
+    "usage": "npm run usage -w @cp/ops --"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

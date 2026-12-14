@@ -1,24 +1,36 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { useAuth } from "./auth";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
-import { HomePage } from "./pages/HomePage";
-import { CardsPage } from "./pages/CardsPage";
-import { CardDetailPage } from "./pages/CardDetailPage";
-import { DecksPage } from "./pages/DecksPage";
-import { ImportDeckPage } from "./pages/ImportDeckPage";
-import { DeckPage } from "./pages/DeckPage";
-import { NewGamePage } from "./pages/NewGamePage";
-import { GamePage } from "./pages/GamePage";
-import { RulesPage } from "./pages/RulesPage";
+import { PageLoading } from "./components/ui";
+
+// Each page is its own chunk (E9-3): the first visit downloads only the shell and the page it opens.
+const HomePage = lazy(() => import("./pages/HomePage").then((m) => ({ default: m.HomePage })));
+const CardsPage = lazy(() => import("./pages/CardsPage").then((m) => ({ default: m.CardsPage })));
+const CardDetailPage = lazy(() => import("./pages/CardDetailPage").then((m) => ({ default: m.CardDetailPage })));
+const DecksPage = lazy(() => import("./pages/DecksPage").then((m) => ({ default: m.DecksPage })));
+const ImportDeckPage = lazy(() => import("./pages/ImportDeckPage").then((m) => ({ default: m.ImportDeckPage })));
+const DeckPage = lazy(() => import("./pages/DeckPage").then((m) => ({ default: m.DeckPage })));
+const NewGamePage = lazy(() => import("./pages/NewGamePage").then((m) => ({ default: m.NewGamePage })));
+const GamePage = lazy(() => import("./pages/GamePage").then((m) => ({ default: m.GamePage })));
+const RulesPage = lazy(() => import("./pages/RulesPage").then((m) => ({ default: m.RulesPage })));
 
 function Protected({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="grid h-full place-items-center text-ink-400">Loading…</div>;
+  if (loading)
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <PageLoading />
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <Layout wide={wide}>{children}</Layout>;
+  return (
+    <Layout wide={wide}>
+      <Suspense fallback={wide ? <div className="p-6"><PageLoading /></div> : <PageLoading />}>{children}</Suspense>
+    </Layout>
+  );
 }
 
 export function App() {

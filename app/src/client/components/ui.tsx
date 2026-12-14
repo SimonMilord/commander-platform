@@ -12,7 +12,7 @@ export function Button({ variant = "secondary", className = "", ...props }: Butt
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
     />
   );
 }
@@ -28,5 +28,26 @@ export function Panel({ title, children, className = "", actions }: { title?: st
       )}
       {children}
     </section>
+  );
+}
+
+/** Placeholder block shown while content loads (E9-1). Pulses unless the user prefers reduced motion. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-ink-800 motion-reduce:animate-none ${className}`} />;
+}
+
+/** Full-area loading state: a polite live region for screen readers plus a few skeleton rows. */
+export function PageLoading({ label = "Loading" }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite" className="w-full space-y-4">
+      <span className="sr-only">{label}…</span>
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="h-4 w-full max-w-xl" />
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="aspect-[5/7]" />
+        ))}
+      </div>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 // - Built assets (/assets/*, content-hashed): cache first.
 // - Page navigations: network first, fall back to the cached shell.
 // - API calls and other hosts: never touched (deck data is cached in IndexedDB by the app).
-const CACHE = "cp-shell-v1";
+const CACHE = "cp-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add("/")).then(() => self.skipWaiting()));
@@ -37,13 +37,15 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
-      caches.match(req).then(
+      // ignoreVary: the dev/preview server sends "Vary: Origin", and module scripts are requested
+      // with an Origin header while the warm-up fetches in main.tsx are not. Files are content-hashed.
+      caches.match(req, { ignoreVary: true }).then(
         (hit) =>
           hit ??
           fetch(req).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              void caches.open(CACHE).then((c) => c.put(req, copy));
+              void caches.open(CACHE).then((c) => c.put(req, copy).then(() => trim(c)));
             }
             return res;
           }),
@@ -51,3 +53,10 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Old builds leave hashed files behind: keep only the newest MAX_ASSETS (cache keys are in insertion order).
+const MAX_ASSETS = 80;
+async function trim(cache) {
+  const keys = (await cache.keys()).filter((k) => new URL(k.url).pathname.startsWith("/assets/"));
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_ASSETS)).map((k) => cache.delete(k)));
+}

@@ -62,7 +62,7 @@ export function ImportDeckPage() {
           onChange={(e) => setText(e.target.value)}
           placeholder={EXAMPLE}
           rows={16}
-          className="w-full rounded-lg border border-ink-700 bg-ink-900 px-4 py-3 font-mono text-sm placeholder:text-ink-600 focus:border-gold-500 focus:outline-none"
+          className="w-full rounded-lg border border-ink-700 bg-ink-900 px-4 py-3 font-mono text-sm placeholder:text-ink-400 focus:border-gold-500 focus:outline-none"
         />
       </div>
       {idx.state === "loading" && <p className="mt-4 text-sm text-ink-400">Loading card database…</p>}

@@ -29,7 +29,7 @@ import { CardSearchBox } from "../components/CardSearchBox";
 import { ColorIdentity } from "../components/ColorIdentity";
 import { ManaCost } from "../components/ManaCost";
 import { ManaCurve } from "../components/ManaCurve";
-import { Button, Panel } from "../components/ui";
+import { Button, PageLoading, Panel } from "../components/ui";
 
 const clone = (c: DeckContent): DeckContent => JSON.parse(JSON.stringify(c)) as DeckContent;
 
@@ -155,7 +155,7 @@ export function DeckPage() {
   }, [index, content]);
 
   if (error) return <p className="text-ink-400">{error} <Link className="underline" to="/decks">Back to decks</Link></p>;
-  if (!deck || !content) return <p className="text-ink-400">Loading…</p>;
+  if (!deck || !content) return <PageLoading label="Loading deck" />;
 
   const update = (fn: (c: DeckContent) => void) => {
     touched.current = true;
