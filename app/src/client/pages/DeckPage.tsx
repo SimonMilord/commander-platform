@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import {
   bracketHint,
@@ -20,7 +20,9 @@ import {
   type DeckDiffLine,
   type SearchHit,
 } from "@cp/shared";
-import { api } from "../api";
+import { api, ApiError } from "../api";
+import { useAuth } from "../auth";
+import { deckStore, type DeckDraft } from "../deckStore";
 import { useCardIndex } from "../cardIndex";
 import { CardHover } from "../components/CardPreview";
 import { CardSearchBox } from "../components/CardSearchBox";
@@ -42,18 +44,50 @@ export function DeckPage() {
   const [tab, setTab] = useState<"cards" | "history" | "export">("cards");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const [offline, setOffline] = useState(false);
+  const [staleDraft, setStaleDraft] = useState<DeckDraft | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [pendingSync, setPendingSync] = useState(false);
+  // True once the user edits in this visit: a late server response must not overwrite their work.
+  const touched = useRef(false);
 
-  const load = useCallback(() => {
-    api
-      .deck(id)
-      .then((d) => {
-        setDeck(d);
-        setContent(clone(d.content));
-        setName(d.name);
-      })
-      .catch(() => setError("Deck not found."));
-  }, [id]);
-  useEffect(load, [load]);
+  const apply = useCallback((d: DeckDetail, draft: DeckDraft | undefined) => {
+    setDeck(d);
+    if (touched.current) return;
+    if (draft && draft.baseVersion === d.version) {
+      setContent(clone(draft.content));
+      setName(draft.name);
+      setNote(draft.note);
+      setRestored(true);
+      setPendingSync(draft.pendingSync);
+      setStaleDraft(null);
+    } else {
+      setContent(clone(d.content));
+      setName(d.name);
+      setStaleDraft(draft ?? null);
+    }
+  }, []);
+
+  const load = useCallback(async () => {
+    const [cached, draft] = await Promise.all([deckStore.getDeck(id), deckStore.getDraft(id)]);
+    if (cached) apply(cached, draft);
+    try {
+      const d = await api.deck(id);
+      setOffline(false);
+      void deckStore.putDeck(d);
+      apply(d, await deckStore.getDraft(id));
+    } catch (err) {
+      if (err instanceof ApiError) setError("Deck not found.");
+      else if (cached) setOffline(true);
+      else setError("You're offline and this deck isn't saved on this device yet.");
+    }
+  }, [id, apply]);
+  useEffect(() => {
+    touched.current = false;
+    setRestored(false);
+    void load();
+  }, [load]);
 
   const dirty = !!deck && !!content && (JSON.stringify(content) !== JSON.stringify(deck.content) || name !== deck.name);
 
@@ -65,7 +99,51 @@ export function DeckPage() {
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
 
+  // Keep unsaved edits on this device (E4-7).
+  useEffect(() => {
+    if (!deck || !content) return;
+    const t = setTimeout(() => {
+      if (dirty) {
+        void deckStore.putDraft(id, { name, content, note, baseVersion: deck.version, savedAt: new Date().toISOString(), pendingSync });
+      } else if (!staleDraft) {
+        void deckStore.clearDraft(id);
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [id, deck, content, name, note, dirty, pendingSync, staleDraft]);
+
   const index = idx.state === "ready" ? idx.index : null;
+
+  const save = useCallback(async () => {
+    if (!content || !index) return;
+    setSaving(true);
+    try {
+      await api.saveDeck(id, { name, content, color_identity: deckColorIdentity(content, index).join(""), note });
+      await deckStore.clearDraft(id);
+      touched.current = false;
+      setNote("");
+      setPendingSync(false);
+      setRestored(false);
+      setStaleDraft(null);
+      await load();
+    } catch (err) {
+      if (err instanceof ApiError) setError("Couldn't save. Please try again.");
+      else setPendingSync(true); // offline: the draft effect stores it; we retry when back online
+    } finally {
+      setSaving(false);
+    }
+  }, [content, index, id, name, note, load]);
+
+  // Retry a save that failed while offline.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (!pendingSync) return;
+    const retry = () => void saveRef.current();
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [pendingSync]);
+
   const analysis = useMemo(() => {
     if (!index || !content) return null;
     return {
@@ -79,12 +157,14 @@ export function DeckPage() {
   if (error) return <p className="text-ink-400">{error} <Link className="underline" to="/decks">Back to decks</Link></p>;
   if (!deck || !content) return <p className="text-ink-400">Loading…</p>;
 
-  const update = (fn: (c: DeckContent) => void) =>
+  const update = (fn: (c: DeckContent) => void) => {
+    touched.current = true;
     setContent((prev) => {
       const next = clone(prev!);
       fn(next);
       return next;
     });
+  };
 
   const setQty = (oracleId: string, qty: number) =>
     update((c) => {
@@ -101,23 +181,10 @@ export function DeckPage() {
       else c.cards.push({ oracle_id: hit.oracle_id, name: hit.name, qty: 1 });
     });
 
-  async function save() {
-    if (!content || !index) return;
-    setSaving(true);
-    try {
-      await api.saveDeck(id, { name, content, color_identity: deckColorIdentity(content, index).join(""), note });
-      setNote("");
-      load();
-    } catch {
-      setError("Couldn't save. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function remove() {
     if (!window.confirm(`Delete "${deck!.name}" and its history?`)) return;
     await api.deleteDeck(id);
+    if (user) await deckStore.removeDeck(user.id, id);
     navigate("/decks");
   }
 
@@ -129,7 +196,10 @@ export function DeckPage() {
         <div className="min-w-0 flex-1">
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              touched.current = true;
+              setName(e.target.value);
+            }}
             aria-label="Deck name"
             className="w-full max-w-xl rounded-md border border-transparent bg-transparent px-1 text-2xl font-semibold hover:border-ink-700 focus:border-gold-500 focus:outline-none"
           />
@@ -148,16 +218,45 @@ export function DeckPage() {
             maxLength={200}
             className="w-56 rounded-lg border border-ink-700 bg-ink-900 px-3 py-2 text-sm placeholder:text-ink-400 focus:border-gold-500 focus:outline-none"
           />
-          <Button variant="primary" onClick={save} disabled={!dirty || saving}>
-            {saving ? "Saving…" : dirty ? "Save" : "Saved"}
+          <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving}>
+            {saving ? "Saving…" : pendingSync ? "Retry save" : dirty ? "Save" : "Saved"}
           </Button>
           {dirty && (
-            <Button variant="ghost" onClick={() => { setContent(clone(deck.content)); setName(deck.name); }}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                touched.current = false;
+                setContent(clone(deck.content));
+                setName(deck.name);
+                setPendingSync(false);
+                setRestored(false);
+                void deckStore.clearDraft(id);
+              }}
+            >
               Discard
             </Button>
           )}
         </div>
       </div>
+
+      <Notices
+        offline={offline}
+        pendingSync={pendingSync}
+        restored={restored && dirty}
+        staleDraft={staleDraft}
+        onUseDraft={() => {
+          if (!staleDraft) return;
+          touched.current = true;
+          setContent(clone(staleDraft.content));
+          setName(staleDraft.name);
+          setNote(staleDraft.note);
+          setStaleDraft(null);
+        }}
+        onDropDraft={() => {
+          setStaleDraft(null);
+          void deckStore.clearDraft(id);
+        }}
+      />
 
       <div className="mt-6 flex gap-1 border-b border-ink-800 text-sm">
         {(["cards", "history", "export"] as const).map((t) => (
@@ -250,6 +349,7 @@ export function DeckPage() {
           deck={deck}
           current={content}
           onRestore={(c) => {
+            touched.current = true;
             setContent(clone(c));
             setTab("cards");
           }}
@@ -405,5 +505,50 @@ function History({ deck, current, onRestore }: { deck: DeckDetail; current: Deck
         )}
       </div>
     </div>
+  );
+}
+
+function Notices({
+  offline,
+  pendingSync,
+  restored,
+  staleDraft,
+  onUseDraft,
+  onDropDraft,
+}: {
+  offline: boolean;
+  pendingSync: boolean;
+  restored: boolean;
+  staleDraft: DeckDraft | null;
+  onUseDraft: () => void;
+  onDropDraft: () => void;
+}) {
+  const box = "mt-4 rounded-lg border px-3 py-2 text-sm";
+  return (
+    <>
+      {pendingSync ? (
+        <p className={`${box} border-amber-800/60 bg-amber-950/40 text-amber-200`}>
+          You're offline. Your changes are kept on this device and will be saved when you're back online.
+        </p>
+      ) : offline ? (
+        <p className={`${box} border-amber-800/60 bg-amber-950/40 text-amber-200`}>Offline: showing the copy saved on this device.</p>
+      ) : null}
+      {restored && !pendingSync && (
+        <p className={`${box} border-ink-700 bg-ink-900 text-ink-200`}>Restored unsaved changes from your last visit.</p>
+      )}
+      {staleDraft && (
+        <div className={`${box} flex flex-wrap items-center gap-3 border-amber-800/60 bg-amber-950/40 text-amber-200`}>
+          <span>
+            You have unsaved changes from {new Date(staleDraft.savedAt).toLocaleString()}, made on an older version of this deck.
+          </span>
+          <Button className="!py-1" onClick={onUseDraft}>
+            Load them
+          </Button>
+          <Button className="!py-1" variant="ghost" onClick={onDropDraft}>
+            Discard
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
