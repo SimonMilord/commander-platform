@@ -1,8 +1,17 @@
 import type { CardView } from "@cp/shared";
+import { replacementHint } from "@cp/shared";
 import { useCard } from "../cardCache";
 import { CardHover } from "../components/CardPreview";
 
 export const CARD_RATIO = 680 / 488;
+
+/**
+ * Small cards on the table load Scryfall's "small" image (146 x 204) instead of "normal"
+ * (488 x 680) when that is sharp enough for the screen (E9-3).
+ */
+export function pickImage(normal: string | undefined, small: string | undefined, cssWidth: number, dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1) {
+  return small && cssWidth * dpr <= 146 ? small : normal;
+}
 
 /** A card on the table. Hidden cards show a plain back (no official card back art). */
 export function GameCard({
@@ -24,7 +33,11 @@ export function GameCard({
 }) {
   const info = useCard(card.hidden || !card.oracle_id ? null : card.oracle_id);
   const height = width * CARD_RATIO;
-  const img = card.hidden ? undefined : card.face === 1 && info?.back_image_normal ? info.back_image_normal : info?.image_normal;
+  const back = card.face === 1 && info?.back_image_normal;
+  const normal = card.hidden ? undefined : back ? info.back_image_normal : info?.image_normal;
+  // Back faces only come in "normal" size.
+  const img = back ? normal : pickImage(normal, info?.image_small, width);
+  const replacement = card.zone === "battlefield" && !card.hidden && !card.faceDown && info?.oracle_text ? replacementHint(info.oracle_text.replaceAll(info.name, "~")) : null;
   const counters = Object.entries(card.counters);
   const showFaceDown = card.faceDown;
   const body = (
@@ -36,6 +49,20 @@ export function GameCard({
       }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      // Keyboard play (E9-2): Tab to a card, Enter opens its menu, Space does the double-click action.
+      tabIndex={onClick || onDoubleClick ? 0 : undefined}
+      role={onClick || onDoubleClick ? "button" : undefined}
+      aria-label={onClick || onDoubleClick ? `${card.hidden ? "Hidden card" : card.name}${card.tapped ? ", tapped" : ""}` : undefined}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && onClick) {
+          e.preventDefault();
+          const r = e.currentTarget.getBoundingClientRect();
+          onClick({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } as React.MouseEvent);
+        } else if (e.key === " " && onDoubleClick) {
+          e.preventDefault();
+          onDoubleClick();
+        }
+      }}
       className={`relative shrink-0 select-none transition-transform duration-150 ${card.tapped ? "rotate-90" : ""} ${dim ? "opacity-60" : ""}`}
       style={{ width, height, marginInline: card.tapped ? (height - width) / 2 : 0 }}
       title={card.hidden ? undefined : card.name}
@@ -49,6 +76,11 @@ export function GameCard({
           draggable={false}
           className={`h-full w-full rounded-[var(--radius-card)] shadow-md ${showFaceDown ? "opacity-50 grayscale" : ""}`}
           loading="lazy"
+          decoding="async"
+          onError={(e) => {
+            // Fall back to the normal size if the small file is missing.
+            if (normal && e.currentTarget.src !== normal) e.currentTarget.src = normal;
+          }}
         />
       ) : (
         <div className="flex h-full w-full flex-col justify-between overflow-hidden rounded-[var(--radius-card)] border border-ink-600 bg-ink-800 p-1.5 text-[10px] leading-tight text-ink-50">
@@ -69,6 +101,12 @@ export function GameCard({
             </span>
           ))}
         </div>
+      )}
+      {replacement && (
+        // Replacement effects are not automated (see docs/replacement-effects.md): a badge reminds players.
+        <span className="absolute right-1 top-1 rounded bg-ink-950/85 px-1 text-[9px] font-semibold text-gold-400 ring-1 ring-gold-500/60" title={`Replacement effect: ${replacement}`}>
+          ↻
+        </span>
       )}
       {card.token && img && <span className="absolute left-1 top-1 rounded bg-ink-950/80 px-1 text-[9px] text-ink-200">Token</span>}
     </div>

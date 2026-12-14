@@ -114,13 +114,13 @@ export function PlayerBoard({ player, me, active, compact, act, openMenu, openZo
           className={`flex min-h-[90px] min-w-0 flex-1 flex-col gap-2 overflow-auto rounded-lg p-1 ${bf.over ? "bg-gold-500/10 ring-1 ring-gold-500/50" : ""}`}
         >
           {(["creatures", "other", "lands"] as const).map((l) => (
-            <div key={l} className="flex min-h-[20px] flex-wrap items-start gap-1.5">
+            <div key={l} className="flex min-h-[20px] shrink-0 flex-wrap items-start gap-1.5">
               {lanes[l].map((c) => (
                 <GameCard key={c.iid} {...cardProps(c)} />
               ))}
             </div>
           ))}
-          {player.zones.battlefield.length === 0 && <p className="m-auto text-xs text-ink-600">{isMe ? "Drag cards here" : "No permanents"}</p>}
+          {player.zones.battlefield.length === 0 && <p className="m-auto text-xs text-ink-400">{isMe ? "Drag cards here" : "No permanents"}</p>}
         </div>
 
         <div className="flex shrink-0 flex-col gap-1.5 overflow-y-auto">

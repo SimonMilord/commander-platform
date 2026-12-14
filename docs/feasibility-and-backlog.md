@@ -221,3 +221,16 @@ Limits checked while building, which change parts of the plan above:
 - `@cloudflare/vite-plugin` 2.x (released Dec 2026) no longer reads `wrangler.jsonc` and expects a
   new `cloudflare.config.ts` from Cloudflare's `cf` CLI. The project pins plugin 1.72.x for now;
   migrating is a small follow-up ticket.
+
+## 7. Implementation notes (Milestone 5, 2026-12-14)
+
+- **E9-3:** pages are lazy-loaded chunks. First load of the app shell went from one 359 KB script
+  (110 KB gzipped) to 275 KB (88 KB gzipped) plus the opened page (1 to 13 KB gzipped). React and
+  React DOM make up most of the shell. Table cards up to 146 device pixels wide load Scryfall's
+  small image instead of the normal one.
+- **E9-1:** the game's log/stack column is a drawer below 1280 px (with a badge counting waiting
+  triggers and stack items); boards use 1 column on phones, 2 on tablets, 3 on wide screens.
+- **E9-2:** `ink-400` grey raised to #8a93a5 (4.7:1 on the lightest panel, 6.3:1 on the page
+  background); the darker grey is no longer used for text. Cards are focusable buttons; the card
+  menu takes focus, moves with arrow keys and returns focus on Escape.
+- **E10:** see [operations.md](operations.md). **E8-5:** see [replacement-effects.md](replacement-effects.md).

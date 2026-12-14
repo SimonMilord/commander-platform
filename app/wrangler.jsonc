@@ -4,6 +4,9 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Workers Logs (E10-1): console output and errors, searchable in the dashboard for 7 days.
+  // Free plan: 0.5 GB of logs per day, then logging pauses until 00:00 UTC (it never bills).
+  "observability": { "enabled": true },
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]

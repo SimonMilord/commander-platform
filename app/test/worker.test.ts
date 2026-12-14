@@ -84,3 +84,23 @@ describe("allowlist", () => {
     expect(isEmailAllowed("c@x.com", "a@x.com,b@x.com")).toBe(false);
   });
 });
+
+describe("browser error reports", () => {
+  it("logs a report as one JSON line and stores nothing", async () => {
+    const lines: string[] = [];
+    const orig = console.error;
+    console.error = (s: string) => lines.push(s);
+    try {
+      const res = await app.request("/api/log", { method: "POST", body: JSON.stringify({ message: "boom", stack: "at x", url: "/decks", source: "window" }) }, env);
+      expect(res.status).toBe(204);
+    } finally {
+      console.error = orig;
+    }
+    expect(JSON.parse(lines[0]!)).toMatchObject({ kind: "client_error", message: "boom", url: "/decks", source: "window", user: null });
+  });
+
+  it("rejects oversized and malformed reports", async () => {
+    expect((await app.request("/api/log", { method: "POST", body: "x".repeat(5000) }, env)).status).toBe(413);
+    expect((await app.request("/api/log", { method: "POST", body: "{nope" }, env)).status).toBe(400);
+  });
+});

@@ -37,18 +37,38 @@ export function CardMenu({
   const info = useCard(card.oracle_id || null);
   const [counterKind, setCounterKind] = useState("+1/+1");
 
+  // onClose is a new function on every parent render: read it through a ref so the listeners
+  // (and the focus hand-off) are set up once per opened menu.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
+    const onClose = () => onCloseRef.current();
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Keyboard (E9-2): focus moves into the menu, arrows move between items, Escape closes and
+    // focus goes back to the card that opened it.
+    const opener = document.activeElement as HTMLElement | null;
+    const items = () => [...(ref.current?.querySelectorAll<HTMLElement>("button, input, select") ?? [])];
+    (items()[0] ?? ref.current)?.focus();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const list = items();
+        const i = list.indexOf(document.activeElement as HTMLElement);
+        list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+        e.preventDefault();
+      }
+    };
     setTimeout(() => window.addEventListener("mousedown", close), 0);
     window.addEventListener("keydown", esc);
     return () => {
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", esc);
+      if (opener?.isConnected) opener.focus();
     };
-  }, [onClose]);
+  }, [card.iid]);
 
   const mine = card.zone === "battlefield" ? card.controller === me : card.owner === me;
   const run = (a: GameAction) => {
@@ -59,14 +79,14 @@ export function CardMenu({
   const top = Math.min(target.y, window.innerHeight - 420);
 
   const item = (label: string, a: GameAction, hint?: string) => (
-    <button key={label} onClick={() => run(a)} className="flex w-full justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-ink-800">
+    <button key={label} role="menuitem" onClick={() => run(a)} className="flex w-full justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-ink-800 focus:bg-ink-800 focus:outline-none">
       <span>{label}</span>
       {hint && <span className="text-ink-400">{hint}</span>}
     </button>
   );
 
   return (
-    <div ref={ref} className="fixed z-50 w-56 overflow-hidden rounded-lg border border-ink-700 bg-ink-900 py-1 shadow-2xl" style={{ left, top }}>
+    <div ref={ref} tabIndex={-1} role="menu" aria-label={card.hidden ? "Card actions" : `${card.name} actions`} className="fixed z-50 w-56 overflow-hidden rounded-lg border border-ink-700 bg-ink-900 py-1 shadow-2xl" style={{ left, top }}>
       <div className="truncate border-b border-ink-800 px-3 pb-1.5 pt-1 text-xs font-medium text-ink-400">{card.hidden ? "Card" : card.name}</div>
       {!mine && <p className="px-3 py-2 text-sm text-ink-400">Not your card.</p>}
       {mine && (

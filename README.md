@@ -17,7 +17,9 @@ A private web app for playing Magic: The Gathering Commander online with friends
 | Game creation and lobby | E5-1..E5-4 | Done: settings, invite code and link, deck choice, rejoin from home |
 | Game server | E6-1..E6-7 | Done: one Durable Object per game, hidden hands and libraries, secure shuffles, reconnect, small diffs per update, undo with consent, load test ([results](docs/load-test.md)) |
 | In-game UI | E7-1..E7-7 | Done: all-players and focus views, drag and drop, menus, life, poison, commander damage matrix, tokens, stack, library actions, shortcuts |
-| Assisted rules | E8-1..E8-4 | Trigger reminders (upkeep, draw, combat, end step, enters, dies, attacks, cast), commander tax and 21-damage checks. Replacement effects: detection helper only |
+| Assisted rules | E8-1..E8-5 | Trigger reminders (upkeep, draw, combat, end step, enters, dies, attacks, cast), commander tax and 21-damage checks. Replacement effects: ↻ badge on the table; automation options and costs in [docs/replacement-effects.md](docs/replacement-effects.md) |
+| Polish | E9-1..E9-3 | Pages load as separate chunks, small card images on the table, tablet and phone layouts (log becomes a drawer below 1280 px), loading skeletons, WCAG AA text contrast, keyboard play on cards, reduced-motion support |
+| Operations | E10-1..E10-3 | Workers Logs and browser error reports, daily free-tier usage check, Time Travel plus weekly encrypted backups, custom domain guide: [docs/operations.md](docs/operations.md) |
 
 ## Stack
 
@@ -33,6 +35,8 @@ A private web app for playing Magic: The Gathering Commander online with friends
 app/                 web app (src/client) and Worker API (src/worker), D1 migrations
 packages/shared/     types and logic used by both sides (card shape, search index)
 scripts/sync-cards/  Scryfall bulk data → D1
+scripts/loadtest/    6-player WebSocket load test
+scripts/ops/         daily usage check against Cloudflare free-plan limits
 docs/                plan, backlog, setup
 ```
 
@@ -46,7 +50,8 @@ npm run cards:sync:local     # download Scryfall data (~150 MB) into it
 npm run dev                  # http://localhost:5173 (guest sign-in: just pick a name)
 ```
 
-Keyboard in a game: `d` draw, `u` untap all, `n` next step, `t` pass turn, `g` switch view. Double-click a
+Keyboard in a game: `d` draw, `u` untap all, `n` next step, `t` pass turn, `g` switch view, `Esc` close
+the log drawer or a menu. Tab to a card, `Enter` opens its menu (arrow keys move), `Space` taps it. Double-click a
 permanent to tap it, or a card in hand to cast it (lands go straight to the battlefield).
 
 `npm test` runs unit tests, `npm run typecheck` checks types, `npm run build` builds everything.
