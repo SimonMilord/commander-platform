@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Design tokens (E0-5). Dark by default; card art is the color in this UI. */
+@theme {
+  --color-ink-950: #0b0d12;
+  --color-ink-900: #11141b;
+  --color-ink-800: #181c25;
+  --color-ink-700: #232835;
+  --color-ink-600: #313848;
+  --color-ink-400: #7b8496;
+  --color-ink-200: #c9ceda;
+  --color-ink-50: #f2f4f8;
+  --color-gold-400: #e2b85c;
+  --color-gold-500: #c99a3a;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Cinzel", ui-serif, Georgia, serif;
+  --radius-card: 4.75% / 3.5%;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink-950 text-ink-50 antialiased;
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-400);
+  outline-offset: 2px;
+}

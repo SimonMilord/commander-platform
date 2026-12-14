@@ -1,0 +1,23 @@
+[
+ {
+  "object": "ruling",
+  "oracle_id": "a0000000-0000-4000-8000-000000000002",
+  "source": "wotc",
+  "published_at": "2020-01-01",
+  "comment": "Placeholder ruling text for tests."
+ },
+ {
+  "object": "ruling",
+  "oracle_id": "a0000000-0000-4000-8000-000000000003",
+  "source": "scryfall",
+  "published_at": "2021-01-01",
+  "comment": "Second placeholder ruling, mentions {U} mana."
+ },
+ {
+  "object": "ruling",
+  "oracle_id": "a0000000-0000-4000-8000-000000000003",
+  "source": "wotc",
+  "published_at": "2019-01-01",
+  "comment": "First placeholder ruling."
+ }
+]

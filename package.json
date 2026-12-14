@@ -1,0 +1,24 @@
+{
+  "name": "commander-platform",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "app",
+    "scripts/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @cp/app",
+    "build": "npm run build -w @cp/app",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "db:migrate:local": "npm run db:migrate:local -w @cp/app",
+    "cards:sync:local": "npm run sync -w @cp/sync-cards -- --local",
+    "cards:seed:local": "npm run seed -w @cp/sync-cards -- --local",
+    "rules:import:local": "npm run rules -w @cp/sync-cards -- --local"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
