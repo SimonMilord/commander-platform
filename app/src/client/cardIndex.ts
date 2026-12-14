@@ -52,13 +52,38 @@ async function loadIndex(status: CardSyncStatus): Promise<CardSearchIndex> {
   return new CardSearchIndex(entries);
 }
 
+/** Offline fallback: whatever index version this device last stored. */
+async function cachedIndex(): Promise<{ version: string; entries: SearchEntry[] } | null> {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction(STORE).objectStore(STORE).openCursor();
+      req.onsuccess = () => {
+        const cur = req.result;
+        resolve(cur ? { version: String(cur.key), entries: cur.value as SearchEntry[] } : null);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
 let pending: Promise<{ index: CardSearchIndex | null; status: CardSyncStatus }> | null = null;
 
 function getIndex() {
-  pending ??= api.cardStatus().then(async (status) => ({
-    status,
-    index: status.version && status.index_chunks > 0 ? await loadIndex(status) : null,
-  }));
+  pending ??= api.cardStatus().then(
+    async (status) => ({
+      status,
+      index: status.version && status.index_chunks > 0 ? await loadIndex(status) : null,
+    }),
+    async (err) => {
+      const cached = await cachedIndex();
+      if (!cached) throw err;
+      const status: CardSyncStatus = { version: cached.version, last_sync: null, cards: cached.entries.length, index_chunks: 0 };
+      return { status, index: new CardSearchIndex(cached.entries) };
+    },
+  );
   pending.catch(() => (pending = null));
   return pending;
 }

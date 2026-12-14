@@ -13,7 +13,7 @@ A private web app for playing Magic: The Gathering Commander online with friends
 | Sign-in | E1-2..E1-5 | Guest mode (pick a name) is on. Google sign-in is built but off until an OAuth client exists (`AUTH_MODE`) |
 | Card data | E2-1..E2-4 | Done: Scryfall sync script, in-browser search, card pages, IndexedDB cache |
 | Rules reference | E3-1..E3-5 | Done: TXT import script, rules search page, Commander quick reference, in-game lookup |
-| Decks | E4-1..E4-6 | Done: paste import, decks page, editor, history with diff and restore, curve and type stats, validation, bracket hint |
+| Decks | E4-1..E4-7 | Done: paste import, decks page, editor, history with diff and restore, curve and type stats, validation, bracket hint, device cache with offline drafts. E4-8 (Moxfield URL import) waits for Moxfield's approval |
 | Game creation and lobby | E5-1..E5-4 | Done: settings, invite code and link, deck choice, rejoin from home |
 | Game server | E6-1..E6-5 | Done: one Durable Object per game, hidden hands and libraries, secure shuffles, reconnect. Undo (E6-6) and load test (E6-7) not done |
 | In-game UI | E7-1..E7-7 | Done: all-players and focus views, drag and drop, menus, life, poison, commander damage matrix, tokens, stack, library actions, shortcuts |
