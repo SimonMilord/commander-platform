@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CardView, GameAction, PlayerView, ZoneName } from "@cp/shared";
+import { librarySearchFor, type CardView, type GameAction, type PlayerView, type ZoneName } from "@cp/shared";
 import { useCard } from "../cardCache";
 
 export interface MenuTarget {
@@ -25,12 +25,15 @@ export function CardMenu({
   players,
   act,
   onClose,
+  searchLibrary,
 }: {
   target: MenuTarget;
   me: string;
   players: PlayerView[];
   act: (a: GameAction) => void;
   onClose: () => void;
+  /** Opens the player's library, pre-filtered (fetch lands, tutors). */
+  searchLibrary?: (filter?: string, tapped?: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { card } = target;
@@ -71,6 +74,8 @@ export function CardMenu({
   }, [card.iid]);
 
   const mine = card.zone === "battlefield" ? card.controller === me : card.owner === me;
+  // Fetch lands and other "search your library" permanents (battlefield) or spells (stack, hand).
+  const fetch = !card.hidden && info?.oracle_text && (card.zone === "battlefield" || card.zone === "stack") ? librarySearchFor(info.oracle_text) : null;
   const run = (a: GameAction) => {
     act(a);
     onClose();
@@ -88,13 +93,33 @@ export function CardMenu({
   return (
     <div ref={ref} tabIndex={-1} role="menu" aria-label={card.hidden ? "Card actions" : `${card.name} actions`} className="fixed z-50 w-56 overflow-hidden rounded-lg border border-ink-700 bg-ink-900 py-1 shadow-2xl" style={{ left, top }}>
       <div className="truncate border-b border-ink-800 px-3 pb-1.5 pt-1 text-xs font-medium text-ink-400">{card.hidden ? "Card" : card.name}</div>
-      {!mine && <p className="px-3 py-2 text-sm text-ink-400">Not your card.</p>}
+      {!mine && (card.zone === "graveyard" || card.zone === "exile") && (
+        <>
+          {item("Reanimate (to my battlefield)", { t: "move", iid: card.iid, to: "battlefield" })}
+          {card.zone === "graveyard" && item("Exile", { t: "move", iid: card.iid, to: "exile" })}
+        </>
+      )}
+      {!mine && card.zone !== "graveyard" && card.zone !== "exile" && <p className="px-3 py-2 text-sm text-ink-400">Not your card.</p>}
       {mine && (
         <>
           {(card.zone === "hand" || card.zone === "command") && item("Cast (to stack)", { t: "cast", iid: card.iid }, "dbl-click")}
           {card.zone === "hand" && item("Play to battlefield", { t: "move", iid: card.iid, to: "battlefield" })}
           {card.zone === "hand" && item("Reveal to all", { t: "reveal", iid: card.iid })}
           {card.zone === "battlefield" && item(card.tapped ? "Untap" : "Tap", { t: "tap", iids: [card.iid], tapped: !card.tapped }, "dbl-click")}
+          {fetch && searchLibrary && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                if (fetch.sacrifice && card.zone === "battlefield") act({ t: "sacrifice", iid: card.iid });
+                searchLibrary(fetch.filter, fetch.tapped);
+                onClose();
+              }}
+              className="flex w-full justify-between gap-4 px-3 py-1.5 text-left text-sm text-gold-400 hover:bg-ink-800 focus:bg-ink-800 focus:outline-none"
+            >
+              {fetch.sacrifice && card.zone === "battlefield" ? "Sacrifice and search library" : "Search library"}
+            </button>
+          )}
+          {card.zone === "battlefield" && item("Sacrifice", { t: "sacrifice", iid: card.iid })}
           {card.zone === "battlefield" && info?.back_image_normal && item("Transform / flip", { t: "flip", iid: card.iid })}
           {card.zone === "battlefield" && item(card.faceDown ? "Turn face up" : "Turn face down", { t: "faceDown", iid: card.iid, value: !card.faceDown })}
           {card.zone === "battlefield" && item("Create token copy", { t: "copy", iid: card.iid })}
@@ -133,6 +158,7 @@ export function CardMenu({
           )}
           <div className="my-1 border-t border-ink-800" />
           {MOVE_TARGETS.filter((m) => m.to !== card.zone || m.to === "library").map((m) => item(`→ ${m.label}`, { t: "move", iid: card.iid, to: m.to, pos: m.pos }))}
+          {card.zone !== "battlefield" && item("→ Battlefield (tapped)", { t: "move", iid: card.iid, to: "battlefield", tapped: true })}
         </>
       )}
     </div>

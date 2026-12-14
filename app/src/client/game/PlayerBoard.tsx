@@ -125,9 +125,9 @@ export function PlayerBoard({ player, me, active, compact, act, openMenu, openZo
 
         <div className="flex shrink-0 flex-col gap-1.5 overflow-y-auto">
           <Pile label="Command" cards={player.zones.command} width={compact ? 40 : 56} isMe={isMe} act={act} to="command" onCard={(c, e) => openMenu({ card: c, x: e.clientX, y: e.clientY })} showAll />
+          <LibraryPile player={player} isMe={isMe} width={compact ? 40 : 56} act={act} openZone={openZone} />
           <Pile label="Graveyard" cards={player.zones.graveyard} width={compact ? 40 : 56} isMe={isMe} act={act} to="graveyard" onOpen={() => openZone(player, "graveyard")} />
           <Pile label="Exile" cards={player.zones.exile} width={compact ? 40 : 56} isMe={isMe} act={act} to="exile" onOpen={() => openZone(player, "exile")} />
-          <LibraryPile player={player} isMe={isMe} width={compact ? 40 : 56} act={act} openZone={openZone} />
         </div>
       </div>
     </section>
@@ -214,6 +214,8 @@ function LibraryPile({
               ["Look at top…", () => ask("Look at how many?", (n) => { act({ t: "peek", n }); openZone(player, "library"); })],
               ["Search library", () => { act({ t: "peek", n: -1 }); openZone(player, "library"); }],
               ["Mill…", () => ask("Mill how many?", (n) => act({ t: "mill", n }))],
+              ["Exile top…", () => ask("Exile how many from the top?", (n) => act({ t: "exileTop", n }))],
+              ["Exile top face down", () => act({ t: "exileTop", n: 1, faceDown: true })],
               ["Shuffle", () => act({ t: "shuffle" })],
               ["Mulligan", () => act({ t: "mulligan" })],
             ] as [string, () => void][]

@@ -165,7 +165,10 @@ export interface UndoRequest {
 }
 
 export type GameAction =
-  | { t: "move"; iid: string; to: ZoneName; pos?: "top" | "bottom"; toPlayer?: string }
+  | { t: "move"; iid: string; to: ZoneName; pos?: "top" | "bottom"; toPlayer?: string; tapped?: boolean }
+  | { t: "sacrifice"; iid: string }
+  | { t: "exileGraveyard"; player: string }
+  | { t: "exileTop"; n: number; faceDown?: boolean }
   | { t: "cast"; iid: string }
   | { t: "tap"; iids: string[]; tapped: boolean }
   | { t: "untapAll" }
@@ -307,7 +310,7 @@ export function moveCard(
   iid: string,
   to: ZoneName | "stack",
   actor: string,
-  opts: { pos?: "top" | "bottom"; toPlayer?: string; silent?: boolean } = {},
+  opts: { pos?: "top" | "bottom"; toPlayer?: string; silent?: boolean; tapped?: boolean; verb?: string } = {},
 ): string | null {
   const c = g.cards[iid];
   if (!c) throw new ActionError("Card not found");
@@ -316,7 +319,18 @@ export function moveCard(
   removeFromZone(g, c);
   delete g.cards[iid];
   if (c.token && from === "battlefield" && to !== "battlefield") {
-    if (!opts.silent) log(g, actor, `${c.name} token left the battlefield`);
+    // Tokens cease to exist (CR 111.7), but a token going to the graveyard still "dies", so the
+    // zone event is kept for trigger reminders (Blood Artist and friends).
+    if (!opts.silent)
+      log(g, actor, opts.verb ? `${opts.verb} ${c.name} token` : `${c.name} token left the battlefield`, {
+        kind: "zone",
+        iid: c.iid,
+        oracle_id: c.oracle_id,
+        from,
+        to,
+        player: actor,
+        controller: c.controller,
+      });
     return null;
   }
   const n: CardInstance = {
@@ -333,6 +347,8 @@ export function moveCard(
   if (from === "battlefield" && to === "battlefield") {
     n.tapped = c.tapped;
   }
+  // "Put it onto the battlefield tapped" (fetch lands, many tutors and ramp spells).
+  if (to === "battlefield" && opts.tapped) n.tapped = true;
   g.cards[n.iid] = n;
   if (to !== "stack") {
     const z = getPlayer(g, to === "battlefield" ? n.controller : n.owner).zones[to];
@@ -341,8 +357,8 @@ export function moveCard(
     else z.push(n.iid);
   }
   if (!opts.silent) {
-    const where = to === "library" ? `library (${opts.pos === "bottom" ? "bottom" : "top"})` : to;
-    log(g, actor, `moved ${shownName} from ${from} to ${where}`, {
+    const where = to === "library" ? `library (${opts.pos === "bottom" ? "bottom" : "top"})` : to === "battlefield" && n.tapped && from !== "battlefield" ? "battlefield (tapped)" : to;
+    log(g, actor, opts.verb ? `${opts.verb} ${shownName}` : `moved ${shownName} from ${from} to ${where}`, {
       kind: "zone",
       iid: n.iid,
       oracle_id: PUBLIC_ZONES.includes(to as ZoneName) || to === "stack" ? n.oracle_id : "",
@@ -447,10 +463,45 @@ export function applyAction(g: GameState, actor: string, a: GameAction, rng: Rng
 
   switch (a.t) {
     case "move": {
-      const c = mine(a.iid);
       if (!ZONES.includes(a.to)) throw new ActionError("Bad zone");
-      const toPlayer = a.toPlayer && g.players.some((p) => p.id === a.toPlayer) ? a.toPlayer : undefined;
-      moveCard(g, c.iid, a.to, actor, { pos: a.pos, toPlayer });
+      const c = card(a.iid);
+      let toPlayer = a.toPlayer && g.players.some((p) => p.id === a.toPlayer) ? a.toPlayer : undefined;
+      if (!canControl(g, c, actor)) {
+        // Another player's graveyard or exile is public: anyone may reanimate a card from it onto
+        // their own battlefield (Reanimate, Animate Dead) or exile it (graveyard hate).
+        const publicPile = c.zone === "graveyard" || c.zone === "exile";
+        if (!publicPile || (a.to !== "battlefield" && a.to !== "exile")) throw new ActionError("You don't control that card");
+        if (a.to === "battlefield") toPlayer = actor;
+      }
+      moveCard(g, c.iid, a.to, actor, { pos: a.pos, toPlayer, tapped: a.to === "battlefield" && !!a.tapped });
+      return;
+    }
+    case "exileTop": {
+      // Impulse draw, cascade, "exile the top card, you may play it this turn".
+      const n = clampInt(a.n, 1, 30);
+      const names: string[] = [];
+      for (let i = 0; i < n && me.zones.library[0]; i++) {
+        const iid = moveCard(g, me.zones.library[0], "exile", actor, { silent: true })!;
+        if (a.faceDown) g.cards[iid]!.faceDown = true;
+        names.push(g.cards[iid]!.name);
+      }
+      log(g, actor, a.faceDown ? `exiled the top ${names.length} card${names.length === 1 ? "" : "s"} of their library face down` : `exiled from the top of their library: ${names.join(", ")}`);
+      return;
+    }
+    case "exileGraveyard": {
+      // Bojuka Bog, Relic of Progenitus: exile a whole graveyard (anyone may target anyone's).
+      const target = getPlayer(g, a.player);
+      const ids = [...target.zones.graveyard];
+      for (const iid of ids) moveCard(g, iid, "exile", actor, { silent: true });
+      log(g, actor, `exiled ${target.id === actor ? "their" : `${target.name}'s`} graveyard (${ids.length} card${ids.length === 1 ? "" : "s"})`);
+      return;
+    }
+    case "sacrifice": {
+      // Same as moving to the graveyard, but logged as a sacrifice; the zone event still fires
+      // "dies" trigger reminders for creatures.
+      const c = mine(a.iid);
+      if (c.zone !== "battlefield") throw new ActionError("Only permanents can be sacrificed");
+      moveCard(g, c.iid, "graveyard", actor, { verb: "sacrificed" });
       return;
     }
     case "cast": {

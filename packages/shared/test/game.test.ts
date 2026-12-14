@@ -134,3 +134,68 @@ describe("actions", () => {
     expect(viewFor(g, "b").players.find((p) => p.id === "a")!.peek).toBeNull();
   });
 });
+
+describe("fetching, sacrificing and graveyards", () => {
+  const p = (g: GameState, id: string) => g.players.find((x) => x.id === id)!;
+
+  it("puts a searched card onto the battlefield tapped", () => {
+    const g = setup();
+    const iid = p(g, "a").zones.library[10]!;
+    applyAction(g, "a", { t: "move", iid, to: "battlefield", tapped: true }, rng);
+    const land = g.cards[p(g, "a").zones.battlefield[0]!]!;
+    expect(land.tapped).toBe(true);
+    expect(g.log.at(-1)!.text).toContain("battlefield (tapped)");
+  });
+
+  it("sacrifices a permanent into its owner's graveyard and fires a dies event", () => {
+    const g = setup();
+    applyAction(g, "a", { t: "move", iid: p(g, "a").zones.hand[0]!, to: "battlefield" }, rng);
+    applyAction(g, "a", { t: "sacrifice", iid: p(g, "a").zones.battlefield[0]! }, rng);
+    expect(p(g, "a").zones.battlefield).toHaveLength(0);
+    expect(p(g, "a").zones.graveyard).toHaveLength(1);
+    const last = g.log.at(-1)!;
+    expect(last.text).toMatch(/^sacrificed /);
+    expect(last.event).toMatchObject({ kind: "zone", from: "battlefield", to: "graveyard" });
+  });
+
+  it("lets a player reanimate an opponent's card under their own control, but not take it to hand", () => {
+    const g = setup();
+    applyAction(g, "b", { t: "move", iid: p(g, "b").zones.hand[0]!, to: "graveyard" }, rng);
+    const dead = p(g, "b").zones.graveyard[0]!;
+    expect(() => applyAction(g, "a", { t: "move", iid: dead, to: "hand" }, rng)).toThrow();
+    applyAction(g, "a", { t: "move", iid: dead, to: "battlefield" }, rng);
+    const back = g.cards[p(g, "a").zones.battlefield[0]!]!;
+    expect(back.controller).toBe("a");
+    expect(back.owner).toBe("b");
+  });
+
+  it("exiles a whole graveyard", () => {
+    const g = setup();
+    for (const iid of p(g, "b").zones.hand.slice(0, 3)) applyAction(g, "b", { t: "move", iid, to: "graveyard" }, rng);
+    applyAction(g, "a", { t: "exileGraveyard", player: "b" }, rng);
+    expect(p(g, "b").zones.graveyard).toHaveLength(0);
+    expect(p(g, "b").zones.exile).toHaveLength(3);
+  });
+
+  it("keeps a dies event when a token is sacrificed", () => {
+    const g = setup();
+    applyAction(g, "a", { t: "token", oracle_id: "", name: "Soldier", count: 1, pt: "1/1" }, rng);
+    applyAction(g, "a", { t: "sacrifice", iid: p(g, "a").zones.battlefield[0]! }, rng);
+    expect(g.log.at(-1)!.event).toMatchObject({ kind: "zone", from: "battlefield", to: "graveyard" });
+  });
+});
+
+describe("exiling from the top of the library", () => {
+  it("exiles face up for everyone, or face down visible only to the owner", () => {
+    const g = setup();
+    const a = g.players.find((x) => x.id === "a")!;
+    applyAction(g, "a", { t: "exileTop", n: 2 }, rng);
+    expect(a.zones.exile).toHaveLength(2);
+    expect(a.zones.library).toHaveLength(90);
+    applyAction(g, "a", { t: "exileTop", n: 1, faceDown: true }, rng);
+    const hiddenIid = a.zones.exile[2]!;
+    const bobSees = viewFor(g, "b").players.find((x) => x.id === "a")!.zones.exile;
+    expect(bobSees.find((c) => c.iid === hiddenIid)!.hidden).toBe(true);
+    expect(viewFor(g, "a").players.find((x) => x.id === "a")!.zones.exile.find((c) => c.iid === hiddenIid)!.hidden).toBe(false);
+  });
+});

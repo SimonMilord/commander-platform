@@ -67,6 +67,9 @@ function canSee(c: CardInstance, viewer: string | null): boolean {
       return c.owner === viewer;
     case "battlefield":
       return !c.faceDown || c.controller === viewer;
+    case "exile":
+      // Cards exiled face down (Gonti, foretell, some impulse effects) are hidden from opponents.
+      return !c.faceDown || c.owner === viewer;
     default:
       return true;
   }

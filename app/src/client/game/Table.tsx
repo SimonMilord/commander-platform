@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   lossReasonsForView,
+  matchesLibraryFilter,
+  librarySearchFor,
   STEP_LABELS,
   STEPS,
   triggersFor,
@@ -30,7 +32,7 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem("cp-layout") as Layout) ?? "gallery");
   const [focusId, setFocusId] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuTarget | null>(null);
-  const [zone, setZone] = useState<{ player: string; zone: "graveyard" | "exile" | "library" } | null>(null);
+  const [zone, setZone] = useState<{ player: string; zone: "graveyard" | "exile" | "library"; filter?: string; tapped?: boolean } | null>(null);
   const [dialog, setDialog] = useState<"token" | "cmd" | "rules" | null>(null);
   // Below 1280 px the log/stack column becomes a drawer so the boards keep their width (E9-1).
   const [panelOpen, setPanelOpen] = useState(false);
@@ -57,6 +59,15 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
   const reminders = useTriggerReminders(view);
 
   const openZone = useCallback((p: PlayerView, z: "graveyard" | "exile" | "library") => setZone({ player: p.id, zone: z }), []);
+  // Fetch lands and tutors: show the whole library, pre-filtered by what the card asks for.
+  const searchLibrary = useCallback(
+    (filter = "", tapped = false) => {
+      if (!me) return;
+      act({ t: "peek", n: -1 });
+      setZone({ player: me, zone: "library", filter, tapped });
+    },
+    [act, me],
+  );
   const boardProps = (p: PlayerView, compact: boolean) => ({
     player: p,
     me,
@@ -107,18 +118,30 @@ export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameA
               </div>
             </div>
           )}
-          {mePlayer && <Hand player={mePlayer} act={act} openMenu={setMenu} />}
+          {mePlayer && <Hand player={mePlayer} act={act} openMenu={setMenu} searchLibrary={() => searchLibrary()} openGraveyard={() => openZone(mePlayer, "graveyard")} />}
         </div>
         {panelOpen && <div className="fixed inset-0 z-30 bg-black/50 xl:hidden" onClick={() => setPanelOpen(false)} aria-hidden="true" />}
-        <Sidebar view={view} act={act} reminders={reminders} open={panelOpen} onClose={() => setPanelOpen(false)} />
+        <Sidebar
+          view={view}
+          act={act}
+          reminders={reminders}
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          searchLibrary={(filter, tapped) => {
+            setPanelOpen(false);
+            searchLibrary(filter, tapped);
+          }}
+        />
       </div>
 
-      {menu && me && <CardMenu target={menu} me={me} players={view.players} act={act} onClose={() => setMenu(null)} />}
+      {menu && me && <CardMenu target={menu} me={me} players={view.players} act={act} onClose={() => setMenu(null)} searchLibrary={searchLibrary} />}
       {zone && (
         <ZoneViewer
           view={view}
           playerId={zone.player}
           zone={zone.zone}
+          initialFilter={zone.filter}
+          tappedDefault={zone.tapped}
           onClose={() => {
             if (zone.zone === "library" && zone.player === me) act({ t: "peek", n: 0 });
             setZone(null);
@@ -266,7 +289,19 @@ function MiniBoard({ player, active }: { player: PlayerView; active: boolean }) 
   );
 }
 
-function Hand({ player, act, openMenu }: { player: PlayerView; act: (a: GameAction) => void; openMenu: (t: MenuTarget) => void }) {
+function Hand({
+  player,
+  act,
+  openMenu,
+  searchLibrary,
+  openGraveyard,
+}: {
+  player: PlayerView;
+  act: (a: GameAction) => void;
+  openMenu: (t: MenuTarget) => void;
+  searchLibrary: () => void;
+  openGraveyard: () => void;
+}) {
   const cards = player.zones.hand;
   useCards(cards.map((c) => c.oracle_id).filter(Boolean));
   const [over, setOver] = useState(false);
@@ -288,6 +323,18 @@ function Hand({ player, act, openMenu }: { player: PlayerView; act: (a: GameActi
       className={`flex min-h-[120px] shrink-0 items-end gap-1.5 overflow-x-auto rounded-xl border px-3 py-2 ${over ? "border-gold-500/60 bg-gold-500/10" : "border-ink-800 bg-ink-900/70"}`}
     >
       <span className="mr-2 self-center text-xs text-ink-400 [writing-mode:vertical-rl]">Hand ({cards.length})</span>
+      {/* Library and graveyard shortcuts: always visible, even when the piles are scrolled out of a small board. */}
+      <div className="mr-2 flex shrink-0 flex-col gap-1 self-center">
+        <Button className="!px-2 !py-1 text-xs" onClick={() => act({ t: "draw", n: 1 })} title="Shortcut: d">
+          Draw
+        </Button>
+        <Button className="!px-2 !py-1 text-xs" onClick={searchLibrary}>
+          Search library
+        </Button>
+        <Button className="!px-2 !py-1 text-xs" onClick={openGraveyard}>
+          Graveyard ({player.zones.graveyard.length})
+        </Button>
+      </div>
       {cards.map((c) => {
         const info = getCachedCard(c.oracle_id);
         const isLand = info?.type_line.includes("Land") ?? false;
@@ -314,12 +361,14 @@ function Sidebar({
   reminders,
   open,
   onClose,
+  searchLibrary,
 }: {
   view: GameView;
   act: (a: GameAction) => void;
   reminders: ReturnType<typeof useTriggerReminders>;
   open: boolean;
   onClose: () => void;
+  searchLibrary: (filter?: string, tapped?: boolean) => void;
 }) {
   const [chat, setChat] = useState("");
   const wide = useMediaQuery("(min-width: 1280px)");
@@ -382,6 +431,8 @@ function Sidebar({
               const info = s.card ? getCachedCard(s.card.oracle_id) : undefined;
               const toGrave = info && /\b(Instant|Sorcery)\b/.test(info.type_line);
               const canAct = s.controller === view.me || view.turn.active === view.me;
+              // Tutors and ramp spells: resolve, then open the library with the card's filter.
+              const tutor = s.controller === view.me && info?.oracle_text ? librarySearchFor(info.oracle_text) : null;
               return (
                 <li key={s.id} className={`rounded-lg p-2 text-xs ${i === 0 ? "bg-ink-800 ring-1 ring-gold-500/40" : "bg-ink-950"}`}>
                   <div className="text-ink-400">{name(s.controller)}</div>
@@ -391,6 +442,18 @@ function Sidebar({
                       <Button className="!px-2 !py-0.5 text-xs" onClick={() => act({ t: "stackResolve", id: s.id, to: toGrave ? "graveyard" : "battlefield" })}>
                         Resolve
                       </Button>
+                      {tutor && (
+                        <Button
+                          className="!px-2 !py-0.5 text-xs"
+                          variant="primary"
+                          onClick={() => {
+                            act({ t: "stackResolve", id: s.id, to: toGrave ? "graveyard" : "battlefield" });
+                            searchLibrary(tutor.filter, tutor.tapped);
+                          }}
+                        >
+                          Resolve and search
+                        </Button>
+                      )}
                       <Button className="!px-2 !py-0.5 text-xs" variant="ghost" onClick={() => act({ t: "stackRemove", id: s.id })}>
                         Counter / remove
                       </Button>
@@ -468,6 +531,8 @@ function ZoneViewer({
   view,
   playerId,
   zone,
+  initialFilter = "",
+  tappedDefault = false,
   onClose,
   openMenu,
   act,
@@ -475,30 +540,93 @@ function ZoneViewer({
   view: GameView;
   playerId: string;
   zone: "graveyard" | "exile" | "library";
+  initialFilter?: string;
+  tappedDefault?: boolean;
   onClose: () => void;
   openMenu: (t: MenuTarget) => void;
   act: (a: GameAction) => void;
 }) {
   const player = view.players.find((p) => p.id === playerId)!;
-  const cards: CardView[] = zone === "library" ? player.peek ?? [] : [...player.zones[zone]].reverse();
-  useCards(cards.map((c) => c.oracle_id).filter(Boolean));
-  const title = zone === "library" ? `${player.name}'s library (top first)` : `${player.name}'s ${zone}`;
+  const mine = player.id === view.me;
+  const all: CardView[] = zone === "library" ? player.peek ?? [] : [...player.zones[zone]].reverse();
+  const info = useCards(all.map((c) => c.oracle_id).filter(Boolean));
+  const [filter, setFilter] = useState(initialFilter);
+  const [tapped, setTapped] = useState(tappedDefault);
+  const cards = all.filter((c) => {
+    const i = info.get(c.oracle_id);
+    return matchesLibraryFilter(filter, c.name, i?.type_line ?? "");
+  });
+  const searching = zone === "library" && player.peek !== null && all.length === player.libraryCount;
+  const title = zone === "library" ? `${player.name}'s library${searching ? "" : " (top first)"}` : `${player.name}'s ${zone}`;
+
+  // Quick moves under each card. Another player's graveyard or exile: reanimate or exile only.
+  const quick = (c: CardView): [string, GameAction][] => {
+    if (!view.me) return [];
+    if (zone === "library")
+      return [
+        [tapped ? "Battlefield (tapped)" : "Battlefield", { t: "move", iid: c.iid, to: "battlefield", tapped }],
+        ["Hand", { t: "move", iid: c.iid, to: "hand" }],
+        ["Graveyard", { t: "move", iid: c.iid, to: "graveyard" }],
+      ];
+    if (mine)
+      return [
+        ["Hand", { t: "move", iid: c.iid, to: "hand" }],
+        ["Battlefield", { t: "move", iid: c.iid, to: "battlefield" }],
+        ...(zone === "graveyard" ? ([["Exile", { t: "move", iid: c.iid, to: "exile" }]] as [string, GameAction][]) : []),
+      ];
+    return [
+      ["Reanimate", { t: "move", iid: c.iid, to: "battlefield" }],
+      ...(zone === "graveyard" ? ([["Exile", { t: "move", iid: c.iid, to: "exile" }]] as [string, GameAction][]) : []),
+    ];
+  };
+
   return (
-    <Modal title={`${title} · ${cards.length}`} onClose={onClose} wide>
-      {cards.length === 0 && <p className="text-sm text-ink-400">{zone === "library" ? "Nothing to look at." : "Empty."}</p>}
-      <div className="flex flex-wrap gap-2">
-        {cards.map((c) => (
-          <GameCard key={c.iid} card={c} width={110} draggable={player.id === view.me} onClick={(e) => openMenu({ card: c, x: e.clientX, y: e.clientY })} />
-        ))}
-      </div>
-      {zone === "library" && player.id === view.me && (
-        <div className="mt-4 flex gap-2">
-          <Button onClick={() => act({ t: "shuffle" })}>Shuffle and close</Button>
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
+    <Modal title={`${title} · ${cards.length}${cards.length !== all.length ? ` of ${all.length}` : ""}`} onClose={onClose} wide>
+      {all.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <input
+            autoFocus
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Filter by name or type: land, Swamp or Forest, creature…"
+            aria-label="Filter cards"
+            className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm focus:border-gold-500 focus:outline-none"
+          />
+          {zone === "library" && mine && (
+            <label className="flex items-center gap-1.5 text-sm text-ink-200">
+              <input type="checkbox" checked={tapped} onChange={(e) => setTapped(e.target.checked)} />
+              Enters tapped
+            </label>
+          )}
         </div>
       )}
+      {all.length === 0 && <p className="text-sm text-ink-400">{zone === "library" ? "Nothing to look at." : "Empty."}</p>}
+      {all.length > 0 && cards.length === 0 && <p className="text-sm text-ink-400">No card matches “{filter}”.</p>}
+      <div className="flex flex-wrap gap-3">
+        {cards.map((c) => (
+          <div key={c.iid} className="flex w-[110px] flex-col gap-1">
+            <GameCard card={c} width={110} draggable={mine} onClick={(e) => openMenu({ card: c, x: e.clientX, y: e.clientY })} />
+            <div className="flex flex-wrap gap-1">
+              {quick(c).map(([label, a]) => (
+                <button key={label} onClick={() => act(a)} className="rounded border border-ink-700 px-1.5 py-0.5 text-[11px] text-ink-200 hover:border-gold-500 hover:text-ink-50">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {zone === "library" && mine && <Button variant="primary" onClick={() => { act({ t: "shuffle" }); onClose(); }}>Shuffle and close</Button>}
+        {zone === "graveyard" && view.me && player.zones.graveyard.length > 0 && (
+          <Button variant="danger" onClick={() => window.confirm(`Exile all ${player.zones.graveyard.length} cards in ${mine ? "your" : `${player.name}'s`} graveyard?`) && act({ t: "exileGraveyard", player: player.id })}>
+            Exile whole graveyard
+          </Button>
+        )}
+        <Button variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </Modal>
   );
 }
