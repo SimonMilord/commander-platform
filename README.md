@@ -15,7 +15,7 @@ A private web app for playing Magic: The Gathering Commander online with friends
 | Rules reference | E3-1..E3-5 | Done: TXT import script, rules search page, Commander quick reference, in-game lookup |
 | Decks | E4-1..E4-7 | Done: paste import, decks page, editor, history with diff and restore, curve and type stats, validation, bracket hint, device cache with offline drafts. E4-8 (Moxfield URL import) waits for Moxfield's approval |
 | Game creation and lobby | E5-1..E5-4 | Done: settings, invite code and link, deck choice, rejoin from home |
-| Game server | E6-1..E6-5 | Done: one Durable Object per game, hidden hands and libraries, secure shuffles, reconnect. Undo (E6-6) and load test (E6-7) not done |
+| Game server | E6-1..E6-7 | Done: one Durable Object per game, hidden hands and libraries, secure shuffles, reconnect, small diffs per update, undo with consent, load test ([results](docs/load-test.md)) |
 | In-game UI | E7-1..E7-7 | Done: all-players and focus views, drag and drop, menus, life, poison, commander damage matrix, tokens, stack, library actions, shortcuts |
 | Assisted rules | E8-1..E8-4 | Trigger reminders (upkeep, draw, combat, end step, enters, dies, attacks, cast), commander tax and 21-damage checks. Replacement effects: detection helper only |
 

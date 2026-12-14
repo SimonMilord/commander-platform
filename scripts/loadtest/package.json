@@ -1,0 +1,11 @@
+{
+  "name": "@cp/loadtest",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "loadtest": "tsx src/loadtest.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": { "@cp/shared": "*" },
+  "devDependencies": { "tsx": "^4.23.16", "@types/node": "^22.0.0" }
+}

@@ -5,7 +5,7 @@ import { Table } from "../game/Table";
 
 export function GamePage() {
   const { code = "" } = useParams();
-  const { view, conn, error, rtt, act, lobby } = useGame(code.toUpperCase());
+  const { view, conn, error, rtt, act, lobby, undo } = useGame(code.toUpperCase());
 
   return (
     <div className="relative">
@@ -26,7 +26,7 @@ export function GamePage() {
           <Lobby view={view} lobby={lobby} />
         </div>
       ) : (
-        <Table view={view} act={act} rtt={rtt} />
+        <Table view={view} act={act} rtt={rtt} undo={undo} />
       )}
     </div>
   );
