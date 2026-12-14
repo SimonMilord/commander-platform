@@ -8,6 +8,11 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // One Durable Object per game (SQLite-backed, required on the free plan).
+  "durable_objects": {
+    "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   "d1_databases": [
     {
       "binding": "DB",
@@ -18,6 +23,8 @@
     }
   ],
   "vars": {
+    // "guest": players just pick a display name (no password). "google": Google sign-in (see docs/setup.md).
+    "AUTH_MODE": "guest",
     // Comma-separated Google emails allowed to sign in. Empty = anyone with a Google account.
     "ALLOWED_EMAILS": "",
     "GOOGLE_CLIENT_ID": ""

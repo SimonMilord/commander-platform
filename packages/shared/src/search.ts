@@ -3,14 +3,34 @@ import { normalizeName, isDeckCardLayout, type Card, type Color } from "./cards.
 /**
  * Compact search index entry, shipped to the browser so name search and autocomplete
  * run locally with no network round trip. Tuple keeps the payload small.
- * [oracle_id, name, mana_cost, type_line, cmc, color_identity ("WUB"), flags, edhrec_rank (0 = none)]
- * flags bit 0: legal in Commander, bit 1: deck card (not a token/emblem/etc.), bit 2: can be a commander.
+ * [oracle_id, name, mana_cost, type_line, cmc, color_identity ("WUB"), flags, edhrec_rank (0 = none), copy_limit]
+ * flags: see FLAG_* below. copy_limit: 1 normally, 0 = any number, N = "up to N" (rule 903.5b and card text).
  */
-export type SearchEntry = [string, string, string, string, number, string, number, number];
+export type SearchEntry = [string, string, string, string, number, string, number, number, number];
 
 export const FLAG_COMMANDER_LEGAL = 1;
 export const FLAG_DECK_CARD = 2;
 export const FLAG_CAN_BE_COMMANDER = 4;
+export const FLAG_GAME_CHANGER = 8;
+export const FLAG_PARTNER = 16;
+
+const WORD_NUMBERS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+
+/** How many copies a Commander deck may hold: basic lands and "any number" cards are unlimited (0). */
+export function copyLimit(card: Pick<Card, "type_line" | "oracle_text">): number {
+  if (/\bBasic\b/.test(card.type_line) && /\bLand\b/.test(card.type_line)) return 0;
+  if (/A deck can have any number of cards named/i.test(card.oracle_text)) return 0;
+  const m = /A deck can have up to (\w+) cards named/i.exec(card.oracle_text);
+  if (m) return WORD_NUMBERS[m[1]!.toLowerCase()] ?? (Number(m[1]) || 1);
+  return 1;
+}
+
+/** Partner-style pairing keywords that allow two commanders (rule 702.124 and related). */
+export function hasPartnerAbility(card: Pick<Card, "keywords" | "oracle_text" | "type_line">): boolean {
+  if (card.keywords.some((k) => /^(Partner|Friends forever|Choose a background|Doctor's companion)/i.test(k))) return true;
+  if (/^Partner\b|\bPartner with\b|Choose a Background|Friends forever|Doctor's companion/im.test(card.oracle_text)) return true;
+  return /\bBackground\b/.test(card.type_line);
+}
 
 /**
  * Rule 903.3: a commander is a legendary creature (or a card that says it can be your commander).
@@ -28,6 +48,8 @@ export function toSearchEntry(card: Card, edhrecRank: number | null): SearchEntr
   if (card.commander_legality === "legal") flags |= FLAG_COMMANDER_LEGAL;
   if (isDeckCardLayout(card.layout)) flags |= FLAG_DECK_CARD;
   if (canBeCommander(card)) flags |= FLAG_CAN_BE_COMMANDER;
+  if (card.game_changer) flags |= FLAG_GAME_CHANGER;
+  if (hasPartnerAbility(card)) flags |= FLAG_PARTNER;
   return [
     card.oracle_id,
     card.name,
@@ -37,6 +59,7 @@ export function toSearchEntry(card: Card, edhrecRank: number | null): SearchEntr
     card.color_identity.join(""),
     flags,
     edhrecRank ?? 0,
+    copyLimit(card),
   ];
 }
 
@@ -48,6 +71,20 @@ export interface SearchHit {
   cmc: number;
   color_identity: Color[];
   flags: number;
+  copy_limit: number;
+}
+
+export function entryToHit(e: SearchEntry): SearchHit {
+  return {
+    oracle_id: e[0],
+    name: e[1],
+    mana_cost: e[2],
+    type_line: e[3],
+    cmc: e[4],
+    color_identity: e[5].split("") as Color[],
+    flags: e[6],
+    copy_limit: e[8] ?? 1,
+  };
 }
 
 export interface SearchOptions {
@@ -63,9 +100,34 @@ export interface SearchOptions {
 /** Prepared index: normalized names computed once. */
 export class CardSearchIndex {
   private readonly norm: string[];
+  private readonly byId = new Map<string, SearchEntry>();
+  private readonly byName = new Map<string, SearchEntry>();
 
   constructor(public readonly entries: SearchEntry[]) {
     this.norm = entries.map((e) => normalizeName(e[1]));
+    for (const e of entries) {
+      this.byId.set(e[0], e);
+      const deckCard = (e[6] & FLAG_DECK_CARD) !== 0;
+      // Full name, and the front face name for double-faced/split cards ("Delver of Secrets").
+      const keys = [normalizeName(e[1]), normalizeName(e[1].split(" // ")[0]!)];
+      for (const k of keys) {
+        const prev = this.byName.get(k);
+        // Prefer real deck cards over tokens with the same name.
+        if (!prev || (deckCard && !(prev[6] & FLAG_DECK_CARD))) this.byName.set(k, e);
+      }
+    }
+  }
+
+  get(oracleId: string): SearchHit | undefined {
+    const e = this.byId.get(oracleId);
+    return e ? entryToHit(e) : undefined;
+  }
+
+  /** Exact name lookup (case/accents/punctuation-insensitive; "A // B", "A/B" and front face "A" all work). */
+  findByName(name: string): SearchHit | undefined {
+    const cleaned = name.replace(/\s*\/\/?\s*/g, " // ");
+    const e = this.byName.get(normalizeName(cleaned)) ?? this.byName.get(normalizeName(name));
+    return e ? entryToHit(e) : undefined;
   }
 
   get size(): number {
@@ -99,17 +161,6 @@ export class CardSearchIndex {
     }
 
     scored.sort((a, b) => a.score - b.score || this.entries[a.i]![1].localeCompare(this.entries[b.i]![1]));
-    return scored.slice(0, limit).map(({ i }) => {
-      const e = this.entries[i]!;
-      return {
-        oracle_id: e[0],
-        name: e[1],
-        mana_cost: e[2],
-        type_line: e[3],
-        cmc: e[4],
-        color_identity: e[5].split("") as Color[],
-        flags: e[6],
-      };
-    });
+    return scored.slice(0, limit).map(({ i }) => entryToHit(this.entries[i]!));
   }
 }

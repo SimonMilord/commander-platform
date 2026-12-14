@@ -3,7 +3,7 @@ import { app } from "../src/worker/app.js";
 import { decodeJwtPayload, isEmailAllowed, validateIdClaims, buildAuthUrl } from "../src/worker/google.js";
 import { base64url } from "../src/worker/crypto.js";
 
-const env = { GOOGLE_CLIENT_ID: "client-123", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "" } as never;
+const env = { AUTH_MODE: "google", GOOGLE_CLIENT_ID: "client-123", GOOGLE_CLIENT_SECRET: "s", ALLOWED_EMAILS: "" } as never;
 
 describe("API without a session", () => {
   it("reports no user", async () => {

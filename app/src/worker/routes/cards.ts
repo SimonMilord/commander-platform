@@ -18,6 +18,14 @@ function toSummary({ card }: CardRecord): CardSummary {
     commander_legality: card.commander_legality,
     image_small: cardImage(card, "small"),
     image_normal: cardImage(card, "normal"),
+    image_large: cardImage(card, "large"),
+    back_image_normal: card.card_faces?.[1]?.image_uris?.normal,
+    oracle_text: card.oracle_text,
+    power: card.power ?? card.card_faces?.[0]?.power,
+    toughness: card.toughness ?? card.card_faces?.[0]?.toughness,
+    loyalty: card.loyalty ?? card.card_faces?.[0]?.loyalty,
+    layout: card.layout,
+    keywords: card.keywords,
   };
 }
 

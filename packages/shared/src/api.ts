@@ -22,6 +22,15 @@ export interface CardSummary {
   commander_legality: string;
   image_small?: string;
   image_normal?: string;
+  image_large?: string;
+  /** Back face image for double-faced cards. */
+  back_image_normal?: string;
+  oracle_text: string;
+  power?: string;
+  toughness?: string;
+  loyalty?: string;
+  layout: string;
+  keywords: string[];
 }
 
 export interface CardBatchResponse {

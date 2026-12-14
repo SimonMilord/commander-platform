@@ -1,5 +1,7 @@
-import { Navigate, useSearchParams } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Navigate, useLocation, useSearchParams } from "react-router";
 import { useAuth } from "../auth";
+import { api } from "../api";
 import { Footer } from "../components/Footer";
 
 const ERRORS: Record<string, string> = {
@@ -12,10 +14,36 @@ const ERRORS: Record<string, string> = {
 };
 
 export function LoginPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, setUser } = useAuth();
   const [params] = useSearchParams();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from ?? "/";
   const error = params.get("error");
-  if (!loading && user) return <Navigate to="/" replace />;
+  const [mode, setMode] = useState<"guest" | "google" | null>(null);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.authConfig().then((c) => setMode(c.mode)).catch(() => setMode("guest"));
+  }, []);
+
+  if (!loading && user) return <Navigate to={from} replace />;
+
+  async function onGuest(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      const r = await api.guestLogin(name.trim());
+      setUser(r.user);
+    } catch {
+      setFormError("Couldn't sign in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="flex min-h-full flex-col">
@@ -32,13 +60,42 @@ export function LoginPage() {
               {ERRORS[error] ?? ERRORS.google}
             </p>
           )}
-          <a
-            href="/api/auth/google/start"
-            className="mt-8 flex w-full items-center justify-center gap-3 rounded-lg bg-ink-50 px-4 py-2.5 font-medium text-ink-950 transition hover:bg-white"
-          >
-            <GoogleIcon />
-            Sign in with Google
-          </a>
+          {formError && (
+            <p role="alert" className="mt-6 rounded-md border border-red-900/60 bg-red-950/40 px-3 py-2 text-sm text-red-200">
+              {formError}
+            </p>
+          )}
+          {mode === "google" && (
+            <a
+              href="/api/auth/google/start"
+              className="mt-8 flex w-full items-center justify-center gap-3 rounded-lg bg-ink-50 px-4 py-2.5 font-medium text-ink-950 transition hover:bg-white"
+            >
+              <GoogleIcon />
+              Sign in with Google
+            </a>
+          )}
+          {mode === "guest" && (
+            <form onSubmit={onGuest} className="mt-8 space-y-3">
+              <label className="block text-sm text-ink-200" htmlFor="name">
+                Your name at the table
+              </label>
+              <input
+                id="name"
+                autoFocus
+                maxLength={32}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Simon"
+                className="w-full rounded-lg border border-ink-700 bg-ink-950 px-4 py-2.5 text-ink-50 placeholder:text-ink-400 focus:border-gold-500 focus:outline-none"
+              />
+              <button
+                disabled={busy || !name.trim()}
+                className="w-full rounded-lg bg-gold-500 px-4 py-2.5 font-medium text-ink-950 transition hover:bg-gold-400 disabled:opacity-50"
+              >
+                {busy ? "Joining…" : "Enter"}
+              </button>
+            </form>
+          )}
         </div>
       </div>
       <Footer />

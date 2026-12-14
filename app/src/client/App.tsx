@@ -7,6 +7,9 @@ import { HomePage } from "./pages/HomePage";
 import { CardsPage } from "./pages/CardsPage";
 import { CardDetailPage } from "./pages/CardDetailPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { DecksPage } from "./pages/DecksPage";
+import { ImportDeckPage } from "./pages/ImportDeckPage";
+import { DeckPage } from "./pages/DeckPage";
 
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -23,7 +26,9 @@ export function App() {
       <Route path="/" element={<Protected><HomePage /></Protected>} />
       <Route path="/cards" element={<Protected><CardsPage /></Protected>} />
       <Route path="/cards/:oracleId" element={<Protected><CardDetailPage /></Protected>} />
-      <Route path="/decks" element={<Protected><PlaceholderPage title="Decks" milestone="Milestone 2" /></Protected>} />
+      <Route path="/decks" element={<Protected><DecksPage /></Protected>} />
+      <Route path="/decks/import" element={<Protected><ImportDeckPage /></Protected>} />
+      <Route path="/decks/:id" element={<Protected><DeckPage /></Protected>} />
       <Route path="/games/new" element={<Protected><PlaceholderPage title="New game" milestone="Milestone 3" /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

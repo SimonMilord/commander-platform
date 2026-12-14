@@ -13,7 +13,32 @@ function redirectUri(url: string): string {
 
 export const auth = new Hono<AppEnv>();
 
+export type AuthMode = "guest" | "google";
+export function authMode(env: { AUTH_MODE?: string }): AuthMode {
+  return env.AUTH_MODE === "google" ? "google" : "guest";
+}
+
+auth.get("/config", (c) => c.json({ mode: authMode(c.env) }));
+
+/**
+ * Guest sign-in: no password, just a display name. Meant for a private link shared with friends
+ * until Google sign-in is configured. Each guest gets a new account on this device.
+ */
+auth.post("/guest", async (c) => {
+  if (authMode(c.env) !== "guest") return c.json({ error: "guest_disabled" }, 403);
+  const body = (await c.req.json().catch(() => ({}))) as { name?: unknown };
+  const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ").slice(0, 32) : "";
+  if (name.length < 1) return c.json({ error: "name_required" }, 400);
+  const id = crypto.randomUUID();
+  await c.env.DB.prepare("INSERT INTO users (id, google_sub, email, name, avatar_url) VALUES (?, ?, '', ?, NULL)")
+    .bind(id, `guest:${id}`, name)
+    .run();
+  await createSession(c, id);
+  return c.json({ user: { id, email: "", name, avatar_url: null } });
+});
+
 auth.get("/google/start", async (c) => {
+  if (authMode(c.env) !== "google") return c.redirect("/login");
   if (!c.env.GOOGLE_CLIENT_ID) return c.text("Google sign-in is not configured (GOOGLE_CLIENT_ID missing).", 500);
   const state = randomToken(16);
   const nonce = randomToken(16);
