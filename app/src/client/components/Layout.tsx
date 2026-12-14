@@ -8,14 +8,15 @@ const links = [
   { to: "/decks", label: "Decks" },
   { to: "/games/new", label: "New game" },
   { to: "/cards", label: "Cards" },
+  { to: "/rules", label: "Rules" },
 ];
 
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { user, logout } = useAuth();
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-10 border-b border-ink-800 bg-ink-950/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <div className={`mx-auto flex h-14 items-center gap-6 px-4 sm:px-6 ${wide ? "" : "max-w-6xl"}`}>
           <NavLink to="/" className="font-[family-name:var(--font-display)] text-lg tracking-wide text-gold-400">
             Commander
           </NavLink>
@@ -42,8 +43,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
-      <Footer />
+      {wide ? (
+        <main className="w-full flex-1">{children}</main>
+      ) : (
+        <>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+          <Footer />
+        </>
+      )}
     </div>
   );
 }

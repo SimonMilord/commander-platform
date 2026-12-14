@@ -7,19 +7,17 @@ A private web app for playing Magic: The Gathering Commander online with friends
 
 ## Status
 
-Milestone 1 (foundations) in progress:
-
-| Ticket | What | State |
+| Area | Tickets | State |
 |---|---|---|
-| E0-1 | Monorepo, TypeScript, tests | Done |
-| E0-3 | CI (type check, tests, build) | Done; deploy job waits for Cloudflare secrets |
-| E0-4 | Wizards Fan Content notice, Scryfall credit, uncropped images | Done |
-| E0-5 | Design tokens, dark theme, mana symbols | Basics done |
-| E1-2..E1-5 | Google sign-in, users, sessions, logout, protected routes, email allowlist | Done, untested against real Google until an OAuth client exists |
-| E2-1 | Scryfall bulk sync into D1 | Done (script; see below) |
-| E2-2 | Card search | Done (in-browser search over a cached index) |
-| E2-3 | Card detail page with faces and rulings | Done |
-| E2-4 | Client cache of card data (IndexedDB) | Search index done |
+| Setup and compliance | E0-1, E0-3, E0-4, E0-5 | Done (CI deploy waits for Cloudflare secrets) |
+| Sign-in | E1-2..E1-5 | Guest mode (pick a name) is on. Google sign-in is built but off until an OAuth client exists (`AUTH_MODE`) |
+| Card data | E2-1..E2-4 | Done: Scryfall sync script, in-browser search, card pages, IndexedDB cache |
+| Rules reference | E3-1..E3-5 | Done: TXT import script, rules search page, Commander quick reference, in-game lookup |
+| Decks | E4-1..E4-6 | Done: paste import, decks page, editor, history with diff and restore, curve and type stats, validation, bracket hint |
+| Game creation and lobby | E5-1..E5-4 | Done: settings, invite code and link, deck choice, rejoin from home |
+| Game server | E6-1..E6-5 | Done: one Durable Object per game, hidden hands and libraries, secure shuffles, reconnect. Undo (E6-6) and load test (E6-7) not done |
+| In-game UI | E7-1..E7-7 | Done: all-players and focus views, drag and drop, menus, life, poison, commander damage matrix, tokens, stack, library actions, shortcuts |
+| Assisted rules | E8-1..E8-4 | Trigger reminders (upkeep, draw, combat, end step, enters, dies, attacks, cast), commander tax and 21-damage checks. Replacement effects: detection helper only |
 
 ## Stack
 
@@ -45,9 +43,11 @@ npm install
 npm run db:migrate:local     # create the local D1 database
 npm run cards:sync:local     # download Scryfall data (~150 MB) into it
                              # or: npm run cards:seed:local  (tiny offline test fixture)
-cp app/.dev.vars.example app/.dev.vars   # then fill in your Google OAuth client
-npm run dev                  # http://localhost:5173
+npm run dev                  # http://localhost:5173 (guest sign-in: just pick a name)
 ```
+
+Keyboard in a game: `d` draw, `u` untap all, `n` next step, `t` pass turn, `g` switch view. Double-click a
+permanent to tap it, or a card in hand to cast it (lands go straight to the battlefield).
 
 `npm test` runs unit tests, `npm run typecheck` checks types, `npm run build` builds everything.
 

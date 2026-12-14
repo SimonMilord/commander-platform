@@ -1,4 +1,4 @@
-import type { DeckContent, DeckDetail, DeckSummary } from "@cp/shared";
+import type { DeckContent, DeckDetail, DeckSummary, GameSettings } from "@cp/shared";
 import type { CardBatchResponse, CardDetailResponse, CardSyncStatus, MeResponse, SearchEntry } from "@cp/shared";
 
 export class ApiError extends Error {
@@ -46,5 +46,9 @@ export const api = {
   saveDeck: (id: string, body: { name?: string; content?: DeckContent; color_identity?: string; note?: string }) =>
     send<{ id: string; version: number }>("PUT", `/api/decks/${id}`, body),
   deleteDeck: (id: string) => send<{ ok: true }>("DELETE", `/api/decks/${id}`),
+  createGame: (settings: GameSettings) => send<{ code: string }>("POST", "/api/games", { settings }),
+  myGames: () => get<{ games: { code: string; name: string; status: string; created_at: string; host_id: string }[] }>("/api/games"),
+  rulesStatus: () => get<{ version: string | null; chunks: number; effective: string | null }>("/api/rules/status"),
+  rulesChunk: (n: number, v: string) => get<{ rules?: unknown[]; glossary?: unknown[]; effective?: string }>(`/api/rules/chunk/${n}?v=${encodeURIComponent(v)}`),
   card: (oracleId: string) => get<CardDetailResponse>(`/api/cards/${encodeURIComponent(oracleId)}`),
 };

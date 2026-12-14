@@ -6,17 +6,19 @@ import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
 import { CardsPage } from "./pages/CardsPage";
 import { CardDetailPage } from "./pages/CardDetailPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { DecksPage } from "./pages/DecksPage";
 import { ImportDeckPage } from "./pages/ImportDeckPage";
 import { DeckPage } from "./pages/DeckPage";
+import { NewGamePage } from "./pages/NewGamePage";
+import { GamePage } from "./pages/GamePage";
+import { RulesPage } from "./pages/RulesPage";
 
-function Protected({ children }: { children: ReactNode }) {
+function Protected({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div className="grid h-full place-items-center text-ink-400">Loading…</div>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return <Layout>{children}</Layout>;
+  return <Layout wide={wide}>{children}</Layout>;
 }
 
 export function App() {
@@ -29,7 +31,9 @@ export function App() {
       <Route path="/decks" element={<Protected><DecksPage /></Protected>} />
       <Route path="/decks/import" element={<Protected><ImportDeckPage /></Protected>} />
       <Route path="/decks/:id" element={<Protected><DeckPage /></Protected>} />
-      <Route path="/games/new" element={<Protected><PlaceholderPage title="New game" milestone="Milestone 3" /></Protected>} />
+      <Route path="/games/new" element={<Protected><NewGamePage /></Protected>} />
+      <Route path="/g/:code" element={<Protected wide><GamePage /></Protected>} />
+      <Route path="/rules" element={<Protected><RulesPage /></Protected>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

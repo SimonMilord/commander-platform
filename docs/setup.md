@@ -2,7 +2,11 @@
 
 Everything here is free. You need: a Google account, a Cloudflare account, Node.js 22+.
 
-## 1. Google sign-in (OAuth client)
+## 1. Google sign-in (OAuth client, optional for now)
+
+Until this is set up, the app runs with `AUTH_MODE: "guest"` in `app/wrangler.jsonc`: players type a
+display name and get a session cookie, no password. Anyone with the link can join, so only share the
+link with your friends. When the OAuth client is ready, set `AUTH_MODE` to `"google"`.
 
 Google's guide: <https://developers.google.com/identity/openid-connect/openid-connect>
 
@@ -51,7 +55,18 @@ rows-written daily limit). Later runs write only changed cards. Options:
 The **Sync cards** GitHub workflow runs this weekly once the repository has the secrets
 `CLOUDFLARE_API_TOKEN` (permission: D1 edit) and `CLOUDFLARE_ACCOUNT_ID`.
 
-## 4. Continuous deployment
+## 4. Comprehensive Rules
+
+Download the TXT version from <https://magic.wizards.com/rules>, then:
+
+```bash
+npm run rules -w @cp/sync-cards -- --file ~/Downloads/MagicCompRules.txt --remote   # or --local
+```
+
+The parser was tested on a sample in the official layout, not on the real file (it can't be
+downloaded from the build sandbox). If the import reports too few rules, open an issue with the file.
+
+## 5. Continuous deployment
 
 The **CI** workflow type-checks, tests and builds every push and pull request. Its deploy job runs
 on pushes to `main` only when the two Cloudflare secrets above exist (the token then also needs

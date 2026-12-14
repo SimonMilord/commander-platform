@@ -153,3 +153,12 @@ export type ServerMessage =
   | { type: "state"; view: GameView; ack?: number }
   | { type: "error"; message: string; ack?: number }
   | { type: "pong"; at: number };
+
+/** Loss conditions as seen from a view (life, poison, 21 commander damage). */
+export function lossReasonsForView(v: GameView, p: PlayerView): string[] {
+  const out: string[] = [];
+  if (p.life <= 0) out.push("life at 0 or less");
+  if (p.poison >= 10) out.push("10 poison counters");
+  if (v.settings.commanderDamage && Object.values(p.commanderDamage).some((n) => n >= 21)) out.push("21 commander damage");
+  return out;
+}

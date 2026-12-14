@@ -5,7 +5,8 @@
   "scripts": {
     "sync": "tsx src/sync.ts",
     "seed": "tsx src/sync.ts --fixture test/fixtures",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "rules": "tsx src/rules.ts"
   },
   "dependencies": {
     "@cp/shared": "*"
