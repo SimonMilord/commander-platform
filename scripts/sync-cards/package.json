@@ -1,0 +1,17 @@
+{
+  "name": "@cp/sync-cards",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "tsx src/sync.ts",
+    "seed": "tsx src/sync.ts --fixture test/fixtures",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@cp/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.16"
+  }
+}

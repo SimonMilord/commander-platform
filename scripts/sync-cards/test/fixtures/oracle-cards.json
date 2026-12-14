@@ -1,0 +1,274 @@
+[
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000001",
+  "oracle_id": "a0000000-0000-4000-8000-000000000001",
+  "name": "Sol Ring",
+  "layout": "normal",
+  "mana_cost": "{1}",
+  "cmc": 1.0,
+  "type_line": "Artifact",
+  "oracle_text": "{T}: Add {C}{C}.",
+  "colors": [],
+  "color_identity": [],
+  "keywords": [],
+  "produced_mana": [
+   "C"
+  ],
+  "legalities": {
+   "commander": "legal",
+   "vintage": "restricted",
+   "legacy": "banned"
+  },
+  "game_changer": true,
+  "reserved": false,
+  "edhrec_rank": 1,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "uncommon",
+  "released_at": "2024-01-01",
+  "artist": "Test Artist",
+  "scryfall_uri": "https://scryfall.com/"
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000002",
+  "oracle_id": "a0000000-0000-4000-8000-000000000002",
+  "name": "Atraxa, Praetors' Voice",
+  "layout": "normal",
+  "mana_cost": "{G}{W}{U}{B}",
+  "cmc": 4.0,
+  "type_line": "Legendary Creature — Phyrexian Angel Horror",
+  "oracle_text": "Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate.",
+  "power": "4",
+  "toughness": "4",
+  "colors": [
+   "W",
+   "U",
+   "B",
+   "G"
+  ],
+  "color_identity": [
+   "G",
+   "W",
+   "U",
+   "B"
+  ],
+  "keywords": [
+   "Flying",
+   "Vigilance",
+   "Deathtouch",
+   "Lifelink",
+   "Proliferate"
+  ],
+  "legalities": {
+   "commander": "legal"
+  },
+  "reserved": false,
+  "edhrec_rank": 120,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "mythic",
+  "released_at": "2024-01-01",
+  "artist": "Test Artist",
+  "scryfall_uri": "https://scryfall.com/"
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000003",
+  "oracle_id": "a0000000-0000-4000-8000-000000000003",
+  "name": "Delver of Secrets // Insectile Aberration",
+  "layout": "transform",
+  "cmc": 1.0,
+  "type_line": "Creature — Human Wizard // Creature — Human Insect",
+  "colors": [
+   "U"
+  ],
+  "color_identity": [
+   "U"
+  ],
+  "keywords": [
+   "Transform",
+   "Flying"
+  ],
+  "legalities": {
+   "commander": "legal"
+  },
+  "reserved": false,
+  "edhrec_rank": 5000,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "common",
+  "released_at": "2024-01-01",
+  "scryfall_uri": "https://scryfall.com/",
+  "card_faces": [
+   {
+    "object": "card_face",
+    "name": "Delver of Secrets",
+    "mana_cost": "{U}",
+    "type_line": "Creature — Human Wizard",
+    "oracle_text": "At the beginning of your upkeep, look at the top card of your library. You may reveal that card. If an instant or sorcery card is revealed this way, transform Delver of Secrets.",
+    "colors": [
+     "U"
+    ],
+    "power": "1",
+    "toughness": "1",
+    "artist": "Test Artist"
+   },
+   {
+    "object": "card_face",
+    "name": "Insectile Aberration",
+    "mana_cost": "",
+    "type_line": "Creature — Human Insect",
+    "oracle_text": "Flying",
+    "colors": [
+     "U"
+    ],
+    "power": "3",
+    "toughness": "2",
+    "artist": "Test Artist"
+   }
+  ]
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000004",
+  "oracle_id": "a0000000-0000-4000-8000-000000000004",
+  "name": "Fire // Ice",
+  "layout": "split",
+  "mana_cost": "{1}{R} // {1}{U}",
+  "cmc": 4.0,
+  "type_line": "Instant // Instant",
+  "colors": [
+   "U",
+   "R"
+  ],
+  "color_identity": [
+   "U",
+   "R"
+  ],
+  "keywords": [],
+  "legalities": {
+   "commander": "legal"
+  },
+  "reserved": false,
+  "edhrec_rank": 900,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "uncommon",
+  "released_at": "2024-01-01",
+  "artist": "Test Artist",
+  "scryfall_uri": "https://scryfall.com/",
+  "card_faces": [
+   {
+    "object": "card_face",
+    "name": "Fire",
+    "mana_cost": "{1}{R}",
+    "type_line": "Instant",
+    "oracle_text": "Fire deals 2 damage divided as you choose among one or two targets."
+   },
+   {
+    "object": "card_face",
+    "name": "Ice",
+    "mana_cost": "{1}{U}",
+    "type_line": "Instant",
+    "oracle_text": "Tap target permanent.\nDraw a card."
+   }
+  ]
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000005",
+  "oracle_id": "a0000000-0000-4000-8000-000000000005",
+  "name": "Black Lotus",
+  "layout": "normal",
+  "mana_cost": "{0}",
+  "cmc": 0.0,
+  "type_line": "Artifact",
+  "oracle_text": "{T}, Sacrifice Black Lotus: Add three mana of any one color.",
+  "colors": [],
+  "color_identity": [],
+  "keywords": [],
+  "legalities": {
+   "commander": "banned"
+  },
+  "reserved": true,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "rare",
+  "released_at": "2024-01-01",
+  "scryfall_uri": "https://scryfall.com/"
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000006",
+  "oracle_id": "a0000000-0000-4000-8000-000000000006",
+  "name": "Soldier",
+  "layout": "token",
+  "mana_cost": "",
+  "cmc": 0.0,
+  "type_line": "Token Creature — Soldier",
+  "oracle_text": "",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "W"
+  ],
+  "color_identity": [
+   "W"
+  ],
+  "keywords": [],
+  "legalities": {
+   "commander": "not_legal"
+  },
+  "reserved": false,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "common",
+  "released_at": "2024-01-01",
+  "scryfall_uri": "https://scryfall.com/"
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000007",
+  "oracle_id": "a0000000-0000-4000-8000-000000000007",
+  "name": "Art Card // Art Card",
+  "layout": "art_series",
+  "cmc": 0.0,
+  "type_line": "Card // Card",
+  "legalities": {
+   "commander": "not_legal"
+  },
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "common",
+  "released_at": "2024-01-01",
+  "scryfall_uri": "https://scryfall.com/"
+ },
+ {
+  "object": "card",
+  "id": "10000000-0000-4000-8000-000000000008",
+  "oracle_id": "a0000000-0000-4000-8000-000000000008",
+  "name": "Solemn Simulacrum",
+  "layout": "normal",
+  "mana_cost": "{4}",
+  "cmc": 4.0,
+  "type_line": "Artifact Creature — Golem",
+  "oracle_text": "When Solemn Simulacrum enters, you may search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.\nWhen Solemn Simulacrum dies, you may draw a card.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [],
+  "color_identity": [],
+  "keywords": [],
+  "legalities": {
+   "commander": "legal"
+  },
+  "reserved": false,
+  "edhrec_rank": 40,
+  "set": "tst",
+  "set_name": "Test Set",
+  "rarity": "rare",
+  "released_at": "2024-01-01",
+  "scryfall_uri": "https://scryfall.com/"
+ }
+]
