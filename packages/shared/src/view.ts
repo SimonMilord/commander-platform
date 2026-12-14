@@ -53,6 +53,9 @@ export interface GameView {
   turn: { active: string; number: number; step: Step };
   log: LogEntry[];
   seq: number;
+  /** The action an undo would take back, if any. */
+  lastUndoable: { label: string; actor: string } | null;
+  undoRequest: { by: string; label: string; approvals: string[]; waitingFor: string[] } | null;
 }
 
 function canSee(c: CardInstance, viewer: string | null): boolean {
@@ -134,6 +137,17 @@ export function viewFor(g: GameState, viewer: string | null): GameView {
     turn: g.turn,
     log: g.log.slice(-150),
     seq: g.seq,
+    lastUndoable: g.undo?.length ? { label: g.undo.at(-1)!.label, actor: g.undo.at(-1)!.actor } : null,
+    undoRequest: g.undoRequest
+      ? {
+          by: g.undoRequest.by,
+          label: g.undoRequest.label,
+          approvals: g.undoRequest.approvals,
+          waitingFor: g.players
+            .filter((p) => p.id !== g.undoRequest!.by && p.connected && !p.conceded && !g.undoRequest!.approvals.includes(p.id))
+            .map((p) => p.id),
+        }
+      : null,
   };
 }
 
@@ -147,10 +161,80 @@ export type ClientMessage =
   | { type: "lobby"; id: number; op: "ready"; ready: boolean }
   | { type: "lobby"; id: number; op: "start" }
   | { type: "lobby"; id: number; op: "leave" }
+  | { type: "undo"; id: number; op: "request" | "approve" | "decline" }
   | { type: "ping"; at: number };
+
+/**
+ * Small update: only the players whose view changed, new log entries, and the other top-level
+ * fields if they changed. Sent after the first full "state" on a connection (E6-2 diffs).
+ */
+export interface ViewPatch {
+  seq: number;
+  players?: PlayerView[];
+  log?: LogEntry[];
+  stack?: GameView["stack"];
+  turn?: GameView["turn"];
+  status?: GameView["status"];
+  lastUndoable?: GameView["lastUndoable"];
+  undoRequest?: GameView["undoRequest"];
+}
+
+export function applyPatch(v: GameView, p: ViewPatch): GameView {
+  const next: GameView = { ...v, seq: Math.max(v.seq, p.seq) };
+  if (p.players) {
+    const byId = new Map(p.players.map((x) => [x.id, x]));
+    next.players = v.players.map((x) => byId.get(x.id) ?? x);
+  }
+  if (p.log) {
+    // Idempotent: a patch seen twice (e.g. from a socket that is closing) adds nothing.
+    const last = v.log.at(-1)?.seq ?? 0;
+    const fresh = p.log.filter((l) => l.seq > last);
+    if (fresh.length) next.log = [...v.log, ...fresh].slice(-150);
+  }
+  if (p.stack) next.stack = p.stack;
+  if (p.turn) next.turn = p.turn;
+  if (p.status) next.status = p.status;
+  if (p.lastUndoable !== undefined) next.lastUndoable = p.lastUndoable;
+  if (p.undoRequest !== undefined) next.undoRequest = p.undoRequest;
+  return next;
+}
+
+/** What the server last sent one connection, to compute the next patch. */
+export interface ViewBaseline {
+  playerIds: string;
+  players: Map<string, string>;
+  lastLogSeq: number;
+  rest: Record<string, string>;
+}
+
+const REST_KEYS = ["stack", "turn", "status", "lastUndoable", "undoRequest"] as const;
+
+export function baselineOf(v: GameView): ViewBaseline {
+  return {
+    playerIds: v.players.map((p) => p.id).join(","),
+    players: new Map(v.players.map((p) => [p.id, JSON.stringify(p)])),
+    lastLogSeq: v.log.at(-1)?.seq ?? 0,
+    rest: Object.fromEntries(REST_KEYS.map((k) => [k, JSON.stringify(v[k])])),
+  };
+}
+
+/** Patch from a baseline to a new view, or null when a full state must be sent instead. */
+export function diffView(base: ViewBaseline, v: GameView): ViewPatch | null {
+  if (base.playerIds !== v.players.map((p) => p.id).join(",") || v.status === "lobby") return null;
+  const patch: ViewPatch = { seq: v.seq };
+  const changed = v.players.filter((p) => base.players.get(p.id) !== JSON.stringify(p));
+  if (changed.length) patch.players = changed;
+  const newLog = v.log.filter((l) => l.seq > base.lastLogSeq);
+  if (newLog.length) patch.log = newLog;
+  for (const k of REST_KEYS) {
+    if (base.rest[k] !== JSON.stringify(v[k])) (patch as unknown as Record<string, unknown>)[k] = v[k];
+  }
+  return patch;
+}
 
 export type ServerMessage =
   | { type: "state"; view: GameView; ack?: number }
+  | { type: "patch"; patch: ViewPatch; ack?: number }
   | { type: "error"; message: string; ack?: number }
   | { type: "pong"; at: number };
 

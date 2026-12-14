@@ -142,6 +142,26 @@ export interface GameState {
   log: LogEntry[];
   seq: number;
   nextId: number;
+  /** Save counter; the server keeps the last few saved versions for undo. */
+  version?: number;
+  /** Most recent undoable actions, newest last (snapshots are stored by the server). */
+  undo?: UndoEntry[];
+  /** An undo waiting for the other players' consent (E6-6). */
+  undoRequest?: UndoRequest | null;
+}
+
+export interface UndoEntry {
+  /** Snapshot id: the log sequence number before the action. */
+  id: number;
+  actor: string;
+  label: string;
+}
+
+export interface UndoRequest {
+  id: number;
+  by: string;
+  label: string;
+  approvals: string[];
 }
 
 export type GameAction =

@@ -7,15 +7,26 @@ import {
   lossReasons,
   newGame,
   newPlayer,
+  recordUndo,
+  requestUndo,
+  restoreSnapshot,
   startGame,
+  UNDO_DEPTH,
+  voteUndo,
   viewFor,
   type ClientMessage,
   type DeckContent,
   type GameSettings,
   type GameState,
   type ServerMessage,
+  type ViewBaseline,
+  baselineOf,
+  diffView,
 } from "@cp/shared";
 import type { Env } from "./env.js";
+
+// Extra slots so votes and reconnects between an action and its undo don't overwrite the snapshot.
+const SLOTS = UNDO_DEPTH + 5;
 
 interface Attachment {
   userId: string;
@@ -36,20 +47,33 @@ function secureRandom(): number {
  */
 export class GameRoom extends DurableObject<Env> {
   private game: GameState | null = null;
+  /** Last view sent on each socket. Lost when the object hibernates; then the next send is full. */
+  private baselines = new WeakMap<WebSocket, ViewBaseline>();
 
+  /**
+   * State is saved into SLOTS rotating keys, one write per change: the free plan allows 100,000
+   * rows written per day, and each put is a row. The older slots double as undo snapshots.
+   */
   private async load(): Promise<GameState | null> {
-    this.game ??= (await this.ctx.storage.get<GameState>("state")) ?? null;
-    return this.game;
+    if (this.game) return this.game;
+    const saved = await this.ctx.storage.get<GameState>(Array.from({ length: SLOTS }, (_, i) => `s:${i}`));
+    let best: GameState | null = null;
+    for (const g of saved.values()) if (!best || (g.version ?? 0) > (best.version ?? 0)) best = g;
+    this.game = best;
+    return best;
   }
 
   private async save(): Promise<void> {
-    if (this.game) await this.ctx.storage.put("state", this.game);
+    if (!this.game) return;
+    this.game.version = (this.game.version ?? 0) + 1;
+    await this.ctx.storage.put(`s:${this.game.version % SLOTS}`, this.game);
   }
 
   /** Called once by the Worker when the game is created. */
   async init(code: string, host: { id: string; name: string }, settings: GameSettings): Promise<void> {
     if (await this.load()) return;
     this.game = newGame({ id: this.ctx.id.toString(), code, host, settings: cleanSettings(settings) });
+    this.game.version = 0;
     await this.save();
   }
 
@@ -103,7 +127,15 @@ export class GameRoom extends DurableObject<Env> {
       if (msg.type === "action") {
         if (!g.players.some((p) => p.id === userId)) throw new ActionError("Spectators can't act");
         const before = g.players.map((p) => lossReasons(g, p).length);
+        // Undo (E6-6): the saved version before this action is the snapshot. Chat isn't undoable.
+        const undoId = g.version ?? 0;
+        const seqBefore = g.seq;
         applyAction(g, userId, msg.action, secureRandom);
+        if (msg.action.t !== "chat") {
+          const who = g.players.find((p) => p.id === userId)?.name ?? "Someone";
+          const did = g.log.filter((l) => l.seq > seqBefore && l.player === userId && l.text).map((l) => l.text).join("; ");
+          recordUndo(g, { id: undoId, actor: userId, label: `${who} ${did || msg.action.t}` });
+        }
         g.players.forEach((p, i) => {
           const reasons = lossReasons(g, p);
           if (reasons.length && !before[i]) {
@@ -113,6 +145,8 @@ export class GameRoom extends DurableObject<Env> {
         });
       } else if (msg.type === "lobby") {
         await this.lobby(g, userId, msg);
+      } else if (msg.type === "undo") {
+        await this.undo(g, userId, msg.op);
       }
       await this.save();
       this.broadcast(ws, ack);
@@ -121,6 +155,20 @@ export class GameRoom extends DurableObject<Env> {
       if (!(err instanceof ActionError)) console.error(err);
       this.send(ws, { type: "error", message, ack });
     }
+  }
+
+  private async undo(g: GameState, userId: string, op: "request" | "approve" | "decline"): Promise<void> {
+    if (!g.players.some((p) => p.id === userId)) throw new ActionError("Spectators can't undo");
+    const ready = op === "request" ? requestUndo(g, userId) : voteUndo(g, userId, op === "approve") === "approved";
+    if (!ready) return;
+    const req = g.undoRequest!;
+    const snap = await this.ctx.storage.get<GameState>(`s:${req.id % SLOTS}`);
+    if (!snap || snap.version !== req.id) {
+      g.undoRequest = null;
+      throw new ActionError("That action can no longer be undone");
+    }
+    const byName = g.players.find((p) => p.id === req.by)?.name ?? "a player";
+    this.game = restoreSnapshot(g, snap, req.id, byName);
   }
 
   private async lobby(g: GameState, userId: string, msg: Extract<ClientMessage, { type: "lobby" }>): Promise<void> {
@@ -196,25 +244,32 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** Each socket gets its own player's view (hidden information stays on the server). */
+  /**
+   * Each socket gets its own player's view (hidden information stays on the server): a full state
+   * the first time, then only what changed.
+   */
   private broadcast(origin?: WebSocket, ack?: number) {
     const g = this.game;
     if (!g) return;
-    const cache = new Map<string, string>();
+    const views = new Map<string, ReturnType<typeof viewFor>>();
     for (const ws of this.ctx.getWebSockets()) {
       const { userId } = ws.deserializeAttachment() as Attachment;
       const viewer = g.players.some((p) => p.id === userId) ? userId : null;
       const key = viewer ?? "";
-      let body = cache.get(key);
-      if (!body) {
-        body = JSON.stringify(viewFor(g, viewer));
-        cache.set(key, body);
+      let view = views.get(key);
+      if (!view) {
+        view = viewFor(g, viewer);
+        views.set(key, view);
       }
-      const ackPart = ws === origin && ack !== undefined ? `,"ack":${ack}` : "";
+      const base = this.baselines.get(ws);
+      const patch = base ? diffView(base, view) : null;
+      const msg: ServerMessage = patch ? { type: "patch", patch } : { type: "state", view };
+      if (ws === origin && ack !== undefined) msg.ack = ack;
       try {
-        ws.send(`{"type":"state","view":${body}${ackPart}}`);
+        ws.send(JSON.stringify(msg));
+        this.baselines.set(ws, baselineOf(view));
       } catch {
-        // ignore
+        // socket already closed
       }
     }
   }

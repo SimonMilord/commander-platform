@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ClientMessage, GameAction, GameView, ServerMessage } from "@cp/shared";
+import { applyPatch, type ClientMessage, type GameAction, type GameView, type ServerMessage } from "@cp/shared";
 
 export type ConnState = "connecting" | "open" | "reconnecting" | "closed";
 
@@ -37,8 +37,10 @@ export function useGame(code: string) {
         pingTimer = setInterval(ping, 10_000);
       };
       sock.onmessage = (e) => {
+        if (ws.current !== sock) return; // a replaced socket that hasn't finished closing
         const msg = JSON.parse(e.data as string) as ServerMessage;
         if (msg.type === "state") setView(msg.view);
+        else if (msg.type === "patch") setView((v) => (v ? applyPatch(v, msg.patch) : v));
         else if (msg.type === "pong") setRtt(Math.round(performance.now() - msg.at));
         else if (msg.type === "error") {
           setError(msg.message);
@@ -81,7 +83,9 @@ export function useGame(code: string) {
 
   const lobby = useCallback((op: LobbyOp) => sendRaw({ type: "lobby", id: nextId.current++, ...op } as ClientMessage), [sendRaw]);
 
-  return { view, conn, error, rtt, act, lobby };
+  const undo = useCallback((op: "request" | "approve" | "decline") => sendRaw({ type: "undo", id: nextId.current++, op }), [sendRaw]);
+
+  return { view, conn, error, rtt, act, lobby, undo };
 }
 
 function optimistic(v: GameView, a: GameAction): GameView {

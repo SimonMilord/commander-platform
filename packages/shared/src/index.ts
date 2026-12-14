@@ -6,3 +6,4 @@ export * from "./game.js";
 export * from "./view.js";
 export * from "./triggers.js";
 export * from "./rules.js";
+export * from "./undo.js";

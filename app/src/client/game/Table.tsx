@@ -22,7 +22,9 @@ import { searchRules } from "@cp/shared";
 
 type Layout = "gallery" | "focus";
 
-export function Table({ view, act, rtt }: { view: GameView; act: (a: GameAction) => void; rtt: number | null }) {
+type UndoFn = (op: "request" | "approve" | "decline") => void;
+
+export function Table({ view, act, rtt, undo }: { view: GameView; act: (a: GameAction) => void; rtt: number | null; undo: UndoFn }) {
   const me = view.me;
   const mePlayer = view.players.find((p) => p.id === me) ?? null;
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem("cp-layout") as Layout) ?? "gallery");
@@ -73,7 +75,8 @@ export function Table({ view, act, rtt }: { view: GameView; act: (a: GameAction)
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
-      <PhaseBar view={view} act={act} isActive={isActive} rtt={rtt} layout={layout} setLayout={setLayout} openDialog={setDialog} />
+      <PhaseBar view={view} act={act} isActive={isActive} rtt={rtt} layout={layout} setLayout={setLayout} openDialog={setDialog} undo={undo} />
+      <UndoBanner view={view} undo={undo} />
       <div className="flex min-h-0 flex-1 gap-3 p-3">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           {layout === "gallery" ? (
@@ -133,9 +136,11 @@ function PhaseBar({
   layout,
   setLayout,
   openDialog,
+  undo,
 }: {
   view: GameView;
   act: (a: GameAction) => void;
+  undo: UndoFn;
   isActive: boolean;
   rtt: number | null;
   layout: Layout;
@@ -175,6 +180,15 @@ function PhaseBar({
       <div className="ml-auto flex items-center gap-2">
         {view.me && (
           <>
+            <Button
+              variant="ghost"
+              className="!py-1"
+              disabled={!view.lastUndoable || !!view.undoRequest}
+              onClick={() => undo("request")}
+              title={view.lastUndoable ? `Undo: ${view.lastUndoable.label}` : "Nothing to undo"}
+            >
+              Undo
+            </Button>
             <Button variant="ghost" className="!py-1" onClick={() => act({ t: "untapAll" })} title="Shortcut: u">
               Untap all
             </Button>
@@ -605,5 +619,37 @@ function RulesDrawer({ onClose }: { onClose: () => void }) {
         ))}
       </ol>
     </Modal>
+  );
+}
+
+/** Undo needs every other connected player's OK (E6-6). */
+function UndoBanner({ view, undo }: { view: GameView; undo: UndoFn }) {
+  const r = view.undoRequest;
+  if (!r || !view.me) return null;
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "A player";
+  const mine = r.by === view.me;
+  const mustAnswer = r.waitingFor.includes(view.me);
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-gold-500/40 bg-gold-500/10 px-3 py-2 text-sm">
+      <span>
+        <span className="font-medium">{mine ? "You" : name(r.by)}</span> asked to undo: <span className="text-ink-200">{r.label}</span>
+      </span>
+      {mustAnswer && (
+        <>
+          <Button variant="primary" className="!py-1" onClick={() => undo("approve")}>
+            Allow
+          </Button>
+          <Button className="!py-1" onClick={() => undo("decline")}>
+            Decline
+          </Button>
+        </>
+      )}
+      {!mustAnswer && r.waitingFor.length > 0 && <span className="text-ink-400">Waiting for {r.waitingFor.map(name).join(", ")}</span>}
+      {mine && (
+        <Button variant="ghost" className="!py-1" onClick={() => undo("decline")}>
+          Cancel
+        </Button>
+      )}
+    </div>
   );
 }
